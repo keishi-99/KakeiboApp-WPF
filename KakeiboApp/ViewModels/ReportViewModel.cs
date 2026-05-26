@@ -148,16 +148,42 @@ public partial class ReportViewModel : ObservableObject
 
     [RelayCommand] private void PrevYear()  => Year--;
     [RelayCommand] private void NextYear()  => Year++;
+
     [RelayCommand]
     private void PrevMonth()
     {
-        if (Month == 1) { Year--; Month = 12; }
-        else Month--;
+        if (Month == 1)
+        {
+            SetYearMonth(Year - 1, 12);
+        }
+        else
+        {
+            Month--;
+        }
     }
+
     [RelayCommand]
     private void NextMonth()
     {
-        if (Month == 12) { Year++; Month = 1; }
-        else Month++;
+        if (Month == 12)
+        {
+            SetYearMonth(Year + 1, 1);
+        }
+        else
+        {
+            Month++;
+        }
+    }
+
+    // 年またぎ時に Year と Month を同時に更新し、DB問い合わせを1回だけ実行する
+    private void SetYearMonth(int year, int month)
+    {
+#pragma warning disable MVVMTK0034
+        _year  = year;
+        _month = month;
+#pragma warning restore MVVMTK0034
+        OnPropertyChanged(nameof(Year));
+        OnPropertyChanged(nameof(Month));
+        Load();
     }
 }
