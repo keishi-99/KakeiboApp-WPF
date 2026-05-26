@@ -2,13 +2,17 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using KakeiboApp.Models;
 using KakeiboApp.Services;
+using Microsoft.Win32;
 using System.Collections.ObjectModel;
+using System.IO;
+using System.Text;
 
 namespace KakeiboApp.ViewModels;
 
 public partial class TransactionsViewModel : ObservableObject
 {
     private readonly DatabaseService _db;
+    private List<Transaction> _allTransactions = [];
 
     [ObservableProperty] private int _year  = DateTime.Now.Year;
     [ObservableProperty] private int _month = DateTime.Now.Month;
@@ -20,6 +24,10 @@ public partial class TransactionsViewModel : ObservableObject
     [ObservableProperty] private int _totalIncome;
     [ObservableProperty] private int _totalExpense;
     [ObservableProperty] private int _balance;
+
+    // 検索・フィルタ
+    [ObservableProperty] private string _searchText = "";
+    [ObservableProperty] private string _filterType = "";
 
     // ダイアログ用
     [ObservableProperty] private bool      _showDialog;
@@ -35,19 +43,41 @@ public partial class TransactionsViewModel : ObservableObject
 
     public void Load()
     {
-        _allCategories = _db.GetCategories();
-        Transactions   = new ObservableCollection<Transaction>(_db.GetTransactions(Year, Month));
+        _allCategories   = _db.GetCategories();
+        _allTransactions = _db.GetTransactions(Year, Month);
         UpdateSummary();
+        ApplyFilter();
         UpdateFilteredCategories();
     }
 
     private void UpdateSummary()
     {
-        TotalIncome  = Transactions.Where(t => t.Type == "income").Sum(t => t.Amount);
-        TotalExpense = Transactions.Where(t => t.Type == "expense").Sum(t => t.Amount);
+        // サマリーは月全体の合計（フィルタに関わらず固定）
+        TotalIncome  = _allTransactions.Where(t => t.Type == "income").Sum(t => t.Amount);
+        TotalExpense = _allTransactions.Where(t => t.Type == "expense").Sum(t => t.Amount);
         Balance      = TotalIncome - TotalExpense;
     }
 
+    private void ApplyFilter()
+    {
+        var filtered = _allTransactions.AsEnumerable();
+
+        if (!string.IsNullOrWhiteSpace(SearchText))
+        {
+            var kw = SearchText.Trim().ToLower();
+            filtered = filtered.Where(t =>
+                (t.Memo         != null && t.Memo.ToLower().Contains(kw)) ||
+                t.CategoryName.ToLower().Contains(kw));
+        }
+
+        if (!string.IsNullOrEmpty(FilterType))
+            filtered = filtered.Where(t => t.Type == FilterType);
+
+        Transactions = new ObservableCollection<Transaction>(filtered);
+    }
+
+    partial void OnSearchTextChanged(string value) => ApplyFilter();
+    partial void OnFilterTypeChanged(string value) => ApplyFilter();
     partial void OnFormTypeChanged(string value) => UpdateFilteredCategories();
     partial void OnYearChanged(int value)  => Load();
     partial void OnMonthChanged(int value) => Load();
@@ -72,6 +102,9 @@ public partial class TransactionsViewModel : ObservableObject
         if (Month == 12) { Year++; Month = 1; }
         else Month++;
     }
+
+    [RelayCommand]
+    private void SetFilterType(string type) => FilterType = type;
 
     [RelayCommand]
     private void OpenAdd()
@@ -148,5 +181,30 @@ public partial class TransactionsViewModel : ObservableObject
     {
         _db.DeleteTransaction(t.Id);
         Load();
+    }
+
+    [RelayCommand]
+    private void ExportCsv()
+    {
+        var dlg = new SaveFileDialog
+        {
+            FileName   = $"kakeibo_{Year}_{Month:D2}.csv",
+            Filter     = "CSVファイル (*.csv)|*.csv",
+            DefaultExt = ".csv",
+        };
+        if (dlg.ShowDialog() != true) return;
+
+        var sb = new StringBuilder();
+        sb.AppendLine("日付,種別,カテゴリ,金額,メモ");
+        foreach (var t in Transactions)
+        {
+            var type = t.Type == "income" ? "収入" : "支出";
+            // カンマを含む可能性があるフィールドはダブルクォートで囲む
+            var category = $"\"{t.CategoryName}\"";
+            var memo     = $"\"{t.Memo?.Replace("\"", "\"\"") ?? ""}\"";
+            sb.AppendLine($"{t.Date},{type},{category},{t.Amount},{memo}");
+        }
+
+        File.WriteAllText(dlg.FileName, sb.ToString(), new UTF8Encoding(true));
     }
 }

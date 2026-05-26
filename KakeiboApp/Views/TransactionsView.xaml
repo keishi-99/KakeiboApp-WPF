@@ -31,13 +31,23 @@
                         <materialDesign:PackIcon Kind="ChevronRight" />
                     </Button>
                 </StackPanel>
-                <Button HorizontalAlignment="Right" Style="{StaticResource MaterialDesignRaisedButton}"
-                        Command="{Binding OpenAddCommand}">
-                    <StackPanel Orientation="Horizontal">
-                        <materialDesign:PackIcon Kind="Plus" Width="16" Height="16" Margin="0,0,4,0" />
-                        <TextBlock Text="追加" />
-                    </StackPanel>
-                </Button>
+                <StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Style="{StaticResource MaterialDesignOutlinedButton}"
+                            Command="{Binding ExportCsvCommand}"
+                            Margin="0,0,8,0">
+                        <StackPanel Orientation="Horizontal">
+                            <materialDesign:PackIcon Kind="Download" Width="16" Height="16" Margin="0,0,4,0" />
+                            <TextBlock Text="CSV" />
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource MaterialDesignRaisedButton}"
+                            Command="{Binding OpenAddCommand}">
+                        <StackPanel Orientation="Horizontal">
+                            <materialDesign:PackIcon Kind="Plus" Width="16" Height="16" Margin="0,0,4,0" />
+                            <TextBlock Text="追加" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
             </Grid>
 
             <!-- 月次サマリー -->
@@ -64,6 +74,60 @@
                     </StackPanel>
                 </materialDesign:Card>
             </UniformGrid>
+
+            <!-- 検索・フィルタバー -->
+            <Grid Margin="0,0,0,12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBox Grid.Column="0"
+                         materialDesign:HintAssist.Hint="キーワード検索（メモ・カテゴリ）"
+                         Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                         Style="{StaticResource MaterialDesignOutlinedTextBox}"
+                         Margin="0,0,12,0" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Content="全て" Command="{Binding SetFilterTypeCommand}" CommandParameter=""
+                            Margin="0,0,4,0" Padding="12,6">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource MaterialDesignOutlinedButton}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding FilterType}" Value="">
+                                        <Setter Property="Background" Value="#3B82F6" />
+                                        <Setter Property="Foreground" Value="White" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                    <Button Content="収入" Command="{Binding SetFilterTypeCommand}" CommandParameter="income"
+                            Margin="0,0,4,0" Padding="12,6">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource MaterialDesignOutlinedButton}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding FilterType}" Value="income">
+                                        <Setter Property="Background" Value="#22C55E" />
+                                        <Setter Property="Foreground" Value="White" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                    <Button Content="支出" Command="{Binding SetFilterTypeCommand}" CommandParameter="expense"
+                            Padding="12,6">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource MaterialDesignOutlinedButton}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding FilterType}" Value="expense">
+                                        <Setter Property="Background" Value="#EF4444" />
+                                        <Setter Property="Foreground" Value="White" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                </StackPanel>
+            </Grid>
 
             <!-- 取引一覧 -->
             <materialDesign:Card>
