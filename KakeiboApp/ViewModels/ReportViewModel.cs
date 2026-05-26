@@ -19,11 +19,22 @@ public class MonthlyRow
     public bool   HasData => Income > 0 || Expense > 0;
 }
 
+public class CategoryBreakdownItem
+{
+    public string Name       { get; set; } = "";
+    public string Color      { get; set; } = "";
+    public int    Amount     { get; set; }
+    public double Ratio      { get; set; }
+    public string RatioLabel => $"{Ratio:0.#}%";
+}
+
 public partial class ReportViewModel : ObservableObject
 {
     private readonly DatabaseService _db;
 
-    [ObservableProperty] private int _year = DateTime.Now.Year;
+    [ObservableProperty] private int _year  = DateTime.Now.Year;
+    [ObservableProperty] private int _month = DateTime.Now.Month;
+
     [ObservableProperty] private int _totalIncome;
     [ObservableProperty] private int _totalExpense;
     [ObservableProperty] private int _totalBalance;
@@ -33,7 +44,14 @@ public partial class ReportViewModel : ObservableObject
     [ObservableProperty] private ISeries[] _barSeries  = [];
     [ObservableProperty] private Axis[]    _barXAxes   = [];
 
-    [ObservableProperty] private ObservableCollection<MonthlyRow> _monthlyRows = [];
+    [ObservableProperty] private ObservableCollection<MonthlyRow>             _monthlyRows     = [];
+    [ObservableProperty] private ObservableCollection<CategoryBreakdownItem>  _monthlyExpenses = [];
+    [ObservableProperty] private ObservableCollection<CategoryBreakdownItem>  _monthlyIncomes  = [];
+    [ObservableProperty] private ObservableCollection<CategoryBreakdownItem>  _annualExpenses  = [];
+    [ObservableProperty] private ObservableCollection<CategoryBreakdownItem>  _annualIncomes   = [];
+
+    [ObservableProperty] private int _monthlyExpenseTotal;
+    [ObservableProperty] private int _monthlyIncomeTotal;
 
     private static readonly string[] MonthLabels =
         ["1月","2月","3月","4月","5月","6月","7月","8月","9月","10月","11月","12月"];
@@ -42,16 +60,22 @@ public partial class ReportViewModel : ObservableObject
 
     public void Load()
     {
+        LoadAnnual();
+        LoadMonthlyCategory();
+    }
+
+    private void LoadAnnual()
+    {
         var summary = _db.GetAnnualSummary(Year);
 
         TotalIncome  = summary.Sum(s => s.Income);
         TotalExpense = summary.Sum(s => s.Expense);
         TotalBalance = TotalIncome - TotalExpense;
 
-        var incomes   = new double[12];
-        var expenses  = new double[12];
-        var balances  = new double[12];
-        var rows      = new MonthlyRow[12];
+        var incomes  = new double[12];
+        var expenses = new double[12];
+        var balances = new double[12];
+        var rows     = new MonthlyRow[12];
 
         for (var i = 0; i < 12; i++)
         {
@@ -70,9 +94,9 @@ public partial class ReportViewModel : ObservableObject
 
         MonthlyRows = new ObservableCollection<MonthlyRow>(rows);
 
-        var greenPaint  = new SolidColorPaint(SKColor.Parse("#22C55E"));
-        var redPaint    = new SolidColorPaint(SKColor.Parse("#EF4444"));
-        var bluePaint   = new SolidColorPaint(SKColor.Parse("#3B82F6"));
+        var greenPaint = new SolidColorPaint(SKColor.Parse("#22C55E"));
+        var redPaint   = new SolidColorPaint(SKColor.Parse("#EF4444"));
+        var bluePaint  = new SolidColorPaint(SKColor.Parse("#3B82F6"));
 
         LineSeries = [
             new LineSeries<double> { Name = "収入", Values = incomes,  Stroke = greenPaint, GeometryStroke = greenPaint, Fill = null },
@@ -85,13 +109,55 @@ public partial class ReportViewModel : ObservableObject
             new ColumnSeries<double> { Name = "支出", Values = expenses, Fill = redPaint   },
         ];
 
-        var axisLabels = MonthLabels;
-        LineXAxes = [new Axis { Labels = axisLabels, TextSize = 11 }];
-        BarXAxes  = [new Axis { Labels = axisLabels, TextSize = 11 }];
+        LineXAxes = [new Axis { Labels = MonthLabels, TextSize = 11 }];
+        BarXAxes  = [new Axis { Labels = MonthLabels, TextSize = 11 }];
+
+        // 年間カテゴリ集計
+        AnnualExpenses = BuildBreakdown(_db.GetAnnualCategorySummary(Year, "expense"));
+        AnnualIncomes  = BuildBreakdown(_db.GetAnnualCategorySummary(Year, "income"));
     }
 
-    partial void OnYearChanged(int value) => Load();
+    private void LoadMonthlyCategory()
+    {
+        var expenses = _db.GetCategorySummaryByType(Year, Month, "expense");
+        var incomes  = _db.GetCategorySummaryByType(Year, Month, "income");
 
-    [RelayCommand] private void PrevYear() => Year--;
-    [RelayCommand] private void NextYear() => Year++;
+        MonthlyExpenseTotal = expenses.Sum(c => c.Total);
+        MonthlyIncomeTotal  = incomes.Sum(c => c.Total);
+
+        MonthlyExpenses = BuildBreakdown(expenses);
+        MonthlyIncomes  = BuildBreakdown(incomes);
+    }
+
+    private static ObservableCollection<CategoryBreakdownItem> BuildBreakdown(List<CategorySummary> items)
+    {
+        var total = items.Sum(c => c.Total);
+        return new ObservableCollection<CategoryBreakdownItem>(
+            items.Select(c => new CategoryBreakdownItem
+            {
+                Name   = c.Name,
+                Color  = c.Color,
+                Amount = c.Total,
+                Ratio  = total > 0 ? Math.Round(c.Total * 100.0 / total, 1) : 0,
+            })
+        );
+    }
+
+    partial void OnYearChanged(int value)  => Load();
+    partial void OnMonthChanged(int value) => LoadMonthlyCategory();
+
+    [RelayCommand] private void PrevYear()  => Year--;
+    [RelayCommand] private void NextYear()  => Year++;
+    [RelayCommand]
+    private void PrevMonth()
+    {
+        if (Month == 1) { Year--; Month = 12; }
+        else Month--;
+    }
+    [RelayCommand]
+    private void NextMonth()
+    {
+        if (Month == 12) { Year++; Month = 1; }
+        else Month++;
+    }
 }

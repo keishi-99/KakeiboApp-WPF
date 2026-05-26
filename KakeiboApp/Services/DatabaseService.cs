@@ -322,6 +322,67 @@ public class DatabaseService
         return list;
     }
 
+    public List<CategorySummary> GetCategorySummaryByType(int year, int month, string type)
+    {
+        var list = new List<CategorySummary>();
+        using var conn = CreateConnection();
+        conn.Open();
+        using var cmd = conn.CreateCommand();
+        var ym = $"{year}-{month:D2}";
+        cmd.CommandText = @"
+            SELECT t.category_id, c.name, c.color, SUM(t.amount) as total
+            FROM transactions t
+            JOIN categories c ON t.category_id = c.id
+            WHERE t.type = @type AND strftime('%Y-%m', t.date) = @ym
+            GROUP BY t.category_id
+            ORDER BY total DESC";
+        cmd.Parameters.AddWithValue("@type", type);
+        cmd.Parameters.AddWithValue("@ym", ym);
+        using var r = cmd.ExecuteReader();
+        while (r.Read())
+        {
+            if (r.IsDBNull(0) || r.IsDBNull(1) || r.IsDBNull(2) || r.IsDBNull(3)) continue;
+            list.Add(new CategorySummary
+            {
+                CategoryId = r.GetInt32(0),
+                Name       = r.GetString(1),
+                Color      = r.GetString(2),
+                Total      = r.GetInt32(3),
+            });
+        }
+        return list;
+    }
+
+    public List<CategorySummary> GetAnnualCategorySummary(int year, string type)
+    {
+        var list = new List<CategorySummary>();
+        using var conn = CreateConnection();
+        conn.Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = @"
+            SELECT t.category_id, c.name, c.color, SUM(t.amount) as total
+            FROM transactions t
+            JOIN categories c ON t.category_id = c.id
+            WHERE t.type = @type AND strftime('%Y', t.date) = @y
+            GROUP BY t.category_id
+            ORDER BY total DESC";
+        cmd.Parameters.AddWithValue("@type", type);
+        cmd.Parameters.AddWithValue("@y", year.ToString());
+        using var r = cmd.ExecuteReader();
+        while (r.Read())
+        {
+            if (r.IsDBNull(0) || r.IsDBNull(1) || r.IsDBNull(2) || r.IsDBNull(3)) continue;
+            list.Add(new CategorySummary
+            {
+                CategoryId = r.GetInt32(0),
+                Name       = r.GetString(1),
+                Color      = r.GetString(2),
+                Total      = r.GetInt32(3),
+            });
+        }
+        return list;
+    }
+
     public List<MonthlySummary> GetAnnualSummary(int year)
     {
         var list = new List<MonthlySummary>();
