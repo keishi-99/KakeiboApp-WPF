@@ -25,7 +25,7 @@ public partial class TransactionsViewModel : ObservableObject
     [ObservableProperty] private bool      _showDialog;
     [ObservableProperty] private bool      _isEditing;
     [ObservableProperty] private int?      _editingId;
-    [ObservableProperty] private string    _formDate     = DateTime.Now.ToString("yyyy-MM-dd");
+    [ObservableProperty] private DateTime? _formDate     = DateTime.Now;
     [ObservableProperty] private string    _formAmount   = "";
     [ObservableProperty] private string    _formType     = "expense";
     [ObservableProperty] private Category? _formCategory;
@@ -78,7 +78,7 @@ public partial class TransactionsViewModel : ObservableObject
     {
         EditingId  = null;
         IsEditing  = false;
-        FormDate   = new DateTime(Year, Month, 1).ToString("yyyy-MM-dd");
+        FormDate   = new DateTime(Year, Month, 1);
         FormAmount = "";
         FormType   = "expense";
         FormMemo   = "";
@@ -91,7 +91,7 @@ public partial class TransactionsViewModel : ObservableObject
     {
         EditingId    = t.Id;
         IsEditing    = true;
-        FormDate     = t.Date;
+        FormDate     = DateTime.TryParseExact(t.Date, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var dt) ? dt : DateTime.Now;
         FormAmount   = t.Amount.ToString();
         FormType     = t.Type;
         FormMemo     = t.Memo ?? "";
@@ -112,12 +112,14 @@ public partial class TransactionsViewModel : ObservableObject
     {
         if (!int.TryParse(FormAmount, out var amount) || amount <= 0) return;
         if (FormCategory == null) return;
+        if (FormDate == null) return;
 
+        var dateStr = FormDate.Value.ToString("yyyy-MM-dd");
         var memo = string.IsNullOrWhiteSpace(FormMemo) ? null : FormMemo.Trim();
         if (IsEditing && EditingId.HasValue)
-            _db.UpdateTransaction(EditingId.Value, FormDate, amount, FormType, FormCategory.Id, memo);
+            _db.UpdateTransaction(EditingId.Value, dateStr, amount, FormType, FormCategory.Id, memo);
         else
-            _db.CreateTransaction(FormDate, amount, FormType, FormCategory.Id, memo);
+            _db.CreateTransaction(dateStr, amount, FormType, FormCategory.Id, memo);
 
         ShowDialog = false;
         Load();
@@ -128,9 +130,10 @@ public partial class TransactionsViewModel : ObservableObject
     {
         if (!int.TryParse(FormAmount, out var amount) || amount <= 0) return;
         if (FormCategory == null) return;
+        if (FormDate == null) return;
 
         _db.CreateTransaction(
-            FormDate, amount, FormType, FormCategory.Id,
+            FormDate.Value.ToString("yyyy-MM-dd"), amount, FormType, FormCategory.Id,
             string.IsNullOrWhiteSpace(FormMemo) ? null : FormMemo.Trim()
         );
 

@@ -180,10 +180,10 @@
                         </Button>
                     </Grid>
 
-                    <TextBox materialDesign:HintAssist.Hint="日付 (yyyy-MM-dd)"
-                             Text="{Binding FormDate, UpdateSourceTrigger=PropertyChanged}"
-                             Style="{StaticResource MaterialDesignOutlinedTextBox}"
-                             Margin="0,0,0,12" />
+                    <DatePicker materialDesign:HintAssist.Hint="日付"
+                               SelectedDate="{Binding FormDate}"
+                               Style="{StaticResource MaterialDesignOutlinedDatePicker}"
+                               Margin="0,0,0,12" />
                     <TextBox materialDesign:HintAssist.Hint="金額（円）"
                              Text="{Binding FormAmount, UpdateSourceTrigger=PropertyChanged}"
                              Style="{StaticResource MaterialDesignOutlinedTextBox}"
