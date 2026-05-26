@@ -83,7 +83,7 @@
                 </Grid.ColumnDefinitions>
                 <TextBox Grid.Column="0"
                          materialDesign:HintAssist.Hint="キーワード検索（メモ・カテゴリ）"
-                         Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                         Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=300}"
                          Style="{StaticResource MaterialDesignOutlinedTextBox}"
                          Margin="0,0,12,0" />
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">

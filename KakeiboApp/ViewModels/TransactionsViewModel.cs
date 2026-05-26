@@ -67,7 +67,7 @@ public partial class TransactionsViewModel : ObservableObject
             var kw = SearchText.Trim();
             filtered = filtered.Where(t =>
                 (t.Memo         != null && t.Memo.Contains(kw, StringComparison.OrdinalIgnoreCase)) ||
-                t.CategoryName.Contains(kw, StringComparison.OrdinalIgnoreCase));
+                (t.CategoryName?.Contains(kw, StringComparison.OrdinalIgnoreCase) == true));
         }
 
         if (!string.IsNullOrEmpty(FilterType))
@@ -184,7 +184,7 @@ public partial class TransactionsViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void ExportCsv()
+    private async Task ExportCsv()
     {
         var dlg = new SaveFileDialog
         {
@@ -200,14 +200,14 @@ public partial class TransactionsViewModel : ObservableObject
         {
             var type = t.Type == "income" ? "収入" : "支出";
             // カンマ・ダブルクォートを含む可能性があるフィールドをRFC 4180形式でエスケープ
-            var category = $"\"{t.CategoryName.Replace("\"", "\"\"")}\"";
+            var category = $"\"{t.CategoryName?.Replace("\"", "\"\"") ?? ""}\"";
             var memo     = $"\"{t.Memo?.Replace("\"", "\"\"") ?? ""}\"";
             sb.AppendLine($"{t.Date},{type},{category},{t.Amount},{memo}");
         }
 
         try
         {
-            File.WriteAllText(dlg.FileName, sb.ToString(), new UTF8Encoding(true));
+            await File.WriteAllTextAsync(dlg.FileName, sb.ToString(), new UTF8Encoding(true));
         }
         catch (Exception ex)
         {
