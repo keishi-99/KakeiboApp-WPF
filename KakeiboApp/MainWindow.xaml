@@ -5,6 +5,7 @@
         xmlns:vm="clr-namespace:KakeiboApp.ViewModels"
         xmlns:views="clr-namespace:KakeiboApp.Views"
         Title="家計簿" Height="720" Width="1100"
+        Icon="Assets/app.ico"
         Background="{DynamicResource MaterialDesignPaper}"
         TextElement.Foreground="{DynamicResource MaterialDesignBody}"
         TextElement.FontFamily="{DynamicResource MaterialDesignFont}">
