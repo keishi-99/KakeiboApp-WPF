@@ -1,0 +1,115 @@
+<Window x:Class="KakeiboApp.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
+        xmlns:vm="clr-namespace:KakeiboApp.ViewModels"
+        xmlns:views="clr-namespace:KakeiboApp.Views"
+        Title="家計簿" Height="720" Width="1100"
+        Background="{DynamicResource MaterialDesignPaper}"
+        TextElement.Foreground="{DynamicResource MaterialDesignBody}"
+        TextElement.FontFamily="{DynamicResource MaterialDesignFont}">
+
+    <Window.DataContext>
+        <vm:MainViewModel />
+    </Window.DataContext>
+
+    <Window.Resources>
+        <!-- ナビゲーションボタンスタイル -->
+        <Style x:Key="NavButtonStyle" TargetType="Button" BasedOn="{StaticResource MaterialDesignFlatButton}">
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="Foreground" Value="#94A3B8" />
+            <Setter Property="Width" Value="184" />
+            <Setter Property="Height" Value="40" />
+            <Setter Property="Margin" Value="0,2" />
+            <Setter Property="Padding" Value="12,0" />
+            <Setter Property="materialDesign:ButtonAssist.CornerRadius" Value="8" />
+        </Style>
+
+        <DataTemplate DataType="{x:Type vm:DashboardViewModel}">
+            <views:DashboardView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:TransactionsViewModel}">
+            <views:TransactionsView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:CategoriesViewModel}">
+            <views:CategoriesView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:RecurringViewModel}">
+            <views:RecurringView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:BudgetViewModel}">
+            <views:BudgetView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:ReportViewModel}">
+            <views:ReportView />
+        </DataTemplate>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="200" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- サイドバー -->
+        <Border Grid.Column="0" Background="#1E293B">
+            <DockPanel>
+                <Border DockPanel.Dock="Top" Padding="20,16" BorderBrush="#334155" BorderThickness="0,0,0,1">
+                    <TextBlock Text="家計簿" FontSize="18" FontWeight="Bold" Foreground="White" />
+                </Border>
+
+                <StackPanel Margin="8,8,8,0">
+                    <Button Style="{StaticResource NavButtonStyle}"
+                            Command="{Binding NavigateToCommand}" CommandParameter="dashboard">
+                        <StackPanel Orientation="Horizontal">
+                            <materialDesign:PackIcon Kind="ViewDashboard" Width="18" Height="18" Margin="0,0,10,0" />
+                            <TextBlock Text="ダッシュボード" />
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource NavButtonStyle}"
+                            Command="{Binding NavigateToCommand}" CommandParameter="transactions">
+                        <StackPanel Orientation="Horizontal">
+                            <materialDesign:PackIcon Kind="SwapHorizontal" Width="18" Height="18" Margin="0,0,10,0" />
+                            <TextBlock Text="収支一覧" />
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource NavButtonStyle}"
+                            Command="{Binding NavigateToCommand}" CommandParameter="categories">
+                        <StackPanel Orientation="Horizontal">
+                            <materialDesign:PackIcon Kind="Tag" Width="18" Height="18" Margin="0,0,10,0" />
+                            <TextBlock Text="カテゴリ" />
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource NavButtonStyle}"
+                            Command="{Binding NavigateToCommand}" CommandParameter="recurring">
+                        <StackPanel Orientation="Horizontal">
+                            <materialDesign:PackIcon Kind="Refresh" Width="18" Height="18" Margin="0,0,10,0" />
+                            <TextBlock Text="固定費" />
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource NavButtonStyle}"
+                            Command="{Binding NavigateToCommand}" CommandParameter="budget">
+                        <StackPanel Orientation="Horizontal">
+                            <materialDesign:PackIcon Kind="Target" Width="18" Height="18" Margin="0,0,10,0" />
+                            <TextBlock Text="予算" />
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource NavButtonStyle}"
+                            Command="{Binding NavigateToCommand}" CommandParameter="report">
+                        <StackPanel Orientation="Horizontal">
+                            <materialDesign:PackIcon Kind="ChartBar" Width="18" Height="18" Margin="0,0,10,0" />
+                            <TextBlock Text="レポート" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- メインコンテンツ -->
+        <Border Grid.Column="1" Background="#F8FAFC">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <ContentControl Content="{Binding CurrentViewModel}" />
+            </ScrollViewer>
+        </Border>
+    </Grid>
+</Window>

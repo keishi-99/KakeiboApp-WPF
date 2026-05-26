@@ -1,0 +1,151 @@
+<UserControl x:Class="KakeiboApp.Views.DashboardView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
+             xmlns:lvc="clr-namespace:LiveChartsCore.SkiaSharpView.WPF;assembly=LiveChartsCore.SkiaSharpView.WPF"
+             xmlns:vm="clr-namespace:KakeiboApp.ViewModels"
+             xmlns:conv="clr-namespace:KakeiboApp.Converters">
+
+    <UserControl.Resources>
+        <conv:ColorToBrushConverter        x:Key="ColorToBrush" />
+        <conv:TransactionTypeToBrushConverter x:Key="TypeToBrush" />
+        <conv:TransactionTypeToSignConverter  x:Key="TypeToSign" />
+        <conv:CurrencyConverter            x:Key="Currency" />
+        <conv:BoolToVisibilityConverter    x:Key="BoolToVis" />
+    </UserControl.Resources>
+
+    <StackPanel Margin="24" MaxWidth="900">
+        <!-- タイトル -->
+        <TextBlock Text="{Binding Source={x:Static sys:DateTime.Now}, StringFormat={}{0:yyyy}年{0:M}月の家計, Converter={x:Null}}"
+                   FontSize="20" FontWeight="Bold" Foreground="#1E293B" Margin="0,0,0,16"
+                   xmlns:sys="clr-namespace:System;assembly=mscorlib" />
+
+        <!-- サマリーカード -->
+        <UniformGrid Columns="3" Margin="0,0,0,16">
+            <materialDesign:Card Margin="0,0,8,0" Padding="16">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                        <materialDesign:PackIcon Kind="TrendingUp" Foreground="#22C55E" Width="18" Height="18" VerticalAlignment="Center" />
+                        <TextBlock Text="収入" FontSize="13" Foreground="#22C55E" Margin="6,0,0,0" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <TextBlock FontSize="22" FontWeight="Bold" Foreground="#1E293B"
+                               Text="{Binding CurrentIncome, Converter={StaticResource Currency}}" />
+                </StackPanel>
+            </materialDesign:Card>
+            <materialDesign:Card Margin="4,0,4,0" Padding="16">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                        <materialDesign:PackIcon Kind="TrendingDown" Foreground="#EF4444" Width="18" Height="18" VerticalAlignment="Center" />
+                        <TextBlock Text="支出" FontSize="13" Foreground="#EF4444" Margin="6,0,0,0" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <TextBlock FontSize="22" FontWeight="Bold" Foreground="#1E293B"
+                               Text="{Binding CurrentExpense, Converter={StaticResource Currency}}" />
+                </StackPanel>
+            </materialDesign:Card>
+            <materialDesign:Card Margin="8,0,0,0" Padding="16">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                        <materialDesign:PackIcon Kind="Wallet" Foreground="#3B82F6" Width="18" Height="18" VerticalAlignment="Center" />
+                        <TextBlock Text="収支" FontSize="13" Foreground="#3B82F6" Margin="6,0,0,0" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <TextBlock FontSize="22" FontWeight="Bold"
+                               Text="{Binding Balance, Converter={StaticResource Currency}}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Foreground" Value="#3B82F6" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Balance}" Value="0">
+                                        <Setter Property="Foreground" Value="#3B82F6" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </StackPanel>
+            </materialDesign:Card>
+        </UniformGrid>
+
+        <!-- 予算達成率 -->
+        <materialDesign:Card Margin="0,0,0,16" Padding="16"
+                             Visibility="{Binding HasBudget, Converter={StaticResource BoolToVis}}">
+            <StackPanel>
+                <Grid Margin="0,0,0,8">
+                    <TextBlock Text="月間予算達成率" FontSize="13" Foreground="#64748B" HorizontalAlignment="Left" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <TextBlock Text="{Binding CurrentExpense, Converter={StaticResource Currency}}" FontSize="12" Foreground="#64748B" />
+                        <TextBlock Text=" / " FontSize="12" Foreground="#64748B" />
+                        <TextBlock Text="{Binding BudgetAmount, Converter={StaticResource Currency}}" FontSize="12" Foreground="#64748B" />
+                    </StackPanel>
+                </Grid>
+                <ProgressBar Value="{Binding BudgetRatio}" Maximum="100" Height="10"
+                             Style="{StaticResource MaterialDesignLinearProgressBar}" />
+                <TextBlock HorizontalAlignment="Right" FontSize="11" Foreground="#94A3B8" Margin="0,4,0,0"
+                           Text="{Binding BudgetRatio, StringFormat={}{0:F1}%}" />
+            </StackPanel>
+        </materialDesign:Card>
+
+        <!-- グラフ -->
+        <Grid Margin="0,0,0,16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <materialDesign:Card Grid.Column="0" Margin="0,0,8,0" Padding="16">
+                <StackPanel>
+                    <TextBlock Text="月次収支（直近6ヶ月）" FontSize="13" Foreground="#64748B" Margin="0,0,0,8" />
+                    <lvc:CartesianChart Series="{Binding BarSeries}" XAxes="{Binding BarXAxes}" Height="200" />
+                </StackPanel>
+            </materialDesign:Card>
+
+            <materialDesign:Card Grid.Column="1" Margin="8,0,0,0" Padding="16">
+                <StackPanel>
+                    <TextBlock Text="支出内訳" FontSize="13" Foreground="#64748B" Margin="0,0,0,8" />
+                    <lvc:PieChart Series="{Binding PieSeries}" Height="200" />
+                </StackPanel>
+            </materialDesign:Card>
+        </Grid>
+
+        <!-- 最近の取引 -->
+        <materialDesign:Card Padding="16">
+            <StackPanel>
+                <TextBlock Text="最近の取引" FontSize="13" Foreground="#64748B" Margin="0,0,0,8" />
+                <ItemsControl ItemsSource="{Binding RecentTransactions}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border BorderBrush="#F1F5F9" BorderThickness="0,0,0,1" Padding="0,8">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <Ellipse Grid.Column="0" Width="10" Height="10" Margin="0,0,10,0" VerticalAlignment="Center"
+                                             Fill="{Binding CategoryColor, Converter={StaticResource ColorToBrush}}" />
+
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="{Binding CategoryName}" FontSize="13" Foreground="#334155" />
+                                            <TextBlock Text="{Binding Memo}" FontSize="12" Foreground="#94A3B8" Margin="8,0,0,0" />
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding Date}" FontSize="11" Foreground="#94A3B8" />
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Type, Converter={StaticResource TypeToSign}}"
+                                                   Foreground="{Binding Type, Converter={StaticResource TypeToBrush}}"
+                                                   FontSize="13" FontWeight="SemiBold" />
+                                        <TextBlock Text="{Binding Amount, Converter={StaticResource Currency}}"
+                                                   Foreground="{Binding Type, Converter={StaticResource TypeToBrush}}"
+                                                   FontSize="13" FontWeight="SemiBold" />
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </materialDesign:Card>
+    </StackPanel>
+</UserControl>

@@ -1,0 +1,119 @@
+<UserControl x:Class="KakeiboApp.Views.ReportView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
+             xmlns:lvc="clr-namespace:LiveChartsCore.SkiaSharpView.WPF;assembly=LiveChartsCore.SkiaSharpView.WPF"
+             xmlns:conv="clr-namespace:KakeiboApp.Converters">
+
+    <UserControl.Resources>
+        <conv:CurrencyConverter x:Key="Currency" />
+    </UserControl.Resources>
+
+    <StackPanel Margin="24" MaxWidth="900">
+        <!-- ヘッダー -->
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
+            <Button Style="{StaticResource MaterialDesignIconButton}" Command="{Binding PrevYearCommand}">
+                <materialDesign:PackIcon Kind="ChevronLeft" />
+            </Button>
+            <TextBlock VerticalAlignment="Center" FontSize="20" FontWeight="Bold" Foreground="#1E293B"
+                       Text="{Binding Year, StringFormat={}{0}年 年間レポート}" />
+            <Button Style="{StaticResource MaterialDesignIconButton}" Command="{Binding NextYearCommand}">
+                <materialDesign:PackIcon Kind="ChevronRight" />
+            </Button>
+        </StackPanel>
+
+        <!-- 年間サマリーカード -->
+        <UniformGrid Columns="3" Margin="0,0,0,16">
+            <materialDesign:Card Margin="0,0,8,0" Padding="16">
+                <StackPanel>
+                    <TextBlock Text="年間収入合計" FontSize="12" Foreground="#64748B" />
+                    <TextBlock Text="{Binding TotalIncome, Converter={StaticResource Currency}}"
+                               FontSize="20" FontWeight="Bold" Foreground="#22C55E" />
+                </StackPanel>
+            </materialDesign:Card>
+            <materialDesign:Card Margin="4,0,4,0" Padding="16">
+                <StackPanel>
+                    <TextBlock Text="年間支出合計" FontSize="12" Foreground="#64748B" />
+                    <TextBlock Text="{Binding TotalExpense, Converter={StaticResource Currency}}"
+                               FontSize="20" FontWeight="Bold" Foreground="#EF4444" />
+                </StackPanel>
+            </materialDesign:Card>
+            <materialDesign:Card Margin="8,0,0,0" Padding="16">
+                <StackPanel>
+                    <TextBlock Text="年間収支" FontSize="12" Foreground="#64748B" />
+                    <TextBlock Text="{Binding TotalBalance, Converter={StaticResource Currency}}"
+                               FontSize="20" FontWeight="Bold" Foreground="#3B82F6" />
+                </StackPanel>
+            </materialDesign:Card>
+        </UniformGrid>
+
+        <!-- 月次推移折れ線グラフ -->
+        <materialDesign:Card Margin="0,0,0,16" Padding="16">
+            <StackPanel>
+                <TextBlock Text="月次推移" FontSize="13" Foreground="#64748B" Margin="0,0,0,8" />
+                <lvc:CartesianChart Series="{Binding LineSeries}" XAxes="{Binding LineXAxes}" Height="240" />
+            </StackPanel>
+        </materialDesign:Card>
+
+        <!-- 棒グラフ -->
+        <materialDesign:Card Margin="0,0,0,16" Padding="16">
+            <StackPanel>
+                <TextBlock Text="月次収支比較" FontSize="13" Foreground="#64748B" Margin="0,0,0,8" />
+                <lvc:CartesianChart Series="{Binding BarSeries}" XAxes="{Binding BarXAxes}" Height="200" />
+            </StackPanel>
+        </materialDesign:Card>
+
+        <!-- 月次内訳テーブル -->
+        <materialDesign:Card Padding="0">
+            <StackPanel>
+                <Border Padding="16,12" BorderBrush="#F1F5F9" BorderThickness="0,0,0,1">
+                    <TextBlock Text="月次内訳" FontSize="13" FontWeight="SemiBold" Foreground="#334155" />
+                </Border>
+                <DataGrid ItemsSource="{Binding MonthlyRows}" AutoGenerateColumns="False"
+                          IsReadOnly="True" CanUserSortColumns="False"
+                          Style="{StaticResource MaterialDesignDataGrid}"
+                          materialDesign:DataGridAssist.CellPadding="16,10"
+                          GridLinesVisibility="Horizontal" HeadersVisibility="Column">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="月" Binding="{Binding Label}" Width="80" />
+                        <DataGridTemplateColumn Header="収入" Width="*">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock HorizontalAlignment="Right" Foreground="#22C55E" FontSize="13"
+                                               Text="{Binding Income, Converter={StaticResource Currency}}" />
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Header="支出" Width="*">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock HorizontalAlignment="Right" Foreground="#EF4444" FontSize="13"
+                                               Text="{Binding Expense, Converter={StaticResource Currency}}" />
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Header="収支" Width="*">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock HorizontalAlignment="Right" FontSize="13" FontWeight="Medium"
+                                               Text="{Binding Balance, Converter={StaticResource Currency}}">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Foreground" Value="#3B82F6" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Balance}" Value="0">
+                                                        <Setter Property="Foreground" Value="#94A3B8" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                    </DataGrid.Columns>
+                </DataGrid>
+            </StackPanel>
+        </materialDesign:Card>
+    </StackPanel>
+</UserControl>

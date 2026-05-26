@@ -1,0 +1,552 @@
+using KakeiboApp.Models;
+using Microsoft.Data.Sqlite;
+using System.IO;
+
+namespace KakeiboApp.Services;
+
+public class DatabaseService
+{
+    private readonly string _connectionString;
+
+    public DatabaseService()
+    {
+        var dir = AppDomain.CurrentDomain.BaseDirectory;
+        var dbPath = Path.Combine(dir, "kakeibo.db");
+        _connectionString = $"Data Source={dbPath}";
+        InitializeDatabase();
+    }
+
+    private SqliteConnection CreateConnection() => new(_connectionString);
+
+    private void InitializeDatabase()
+    {
+        using var conn = CreateConnection();
+        conn.Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = @"
+            CREATE TABLE IF NOT EXISTS categories (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                type TEXT NOT NULL,
+                color TEXT NOT NULL DEFAULT '#6B7280',
+                is_default INTEGER NOT NULL DEFAULT 0
+            );
+            CREATE TABLE IF NOT EXISTS transactions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                date TEXT NOT NULL,
+                amount INTEGER NOT NULL,
+                type TEXT NOT NULL,
+                category_id INTEGER NOT NULL,
+                memo TEXT,
+                recurring_id INTEGER,
+                created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+            );
+            CREATE TABLE IF NOT EXISTS recurring_transactions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                amount INTEGER NOT NULL,
+                type TEXT NOT NULL,
+                category_id INTEGER NOT NULL,
+                day_of_month INTEGER NOT NULL DEFAULT 1,
+                is_active INTEGER NOT NULL DEFAULT 1,
+                memo TEXT
+            );
+            CREATE TABLE IF NOT EXISTS budgets (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                year INTEGER NOT NULL,
+                month INTEGER NOT NULL,
+                category_id INTEGER,
+                amount INTEGER NOT NULL
+            );
+        ";
+        cmd.ExecuteNonQuery();
+        SeedDefaultCategories(conn);
+    }
+
+    private void SeedDefaultCategories(SqliteConnection conn)
+    {
+        using var check = conn.CreateCommand();
+        check.CommandText = "SELECT COUNT(*) FROM categories WHERE is_default = 1";
+        var count = (long)(check.ExecuteScalar() ?? 0L);
+        if (count > 0) return;
+
+        var defaults = new[]
+        {
+            ("食費",     "expense", "#EF4444"),
+            ("交通費",   "expense", "#F97316"),
+            ("日用品",   "expense", "#F59E0B"),
+            ("娯楽",     "expense", "#8B5CF6"),
+            ("医療",     "expense", "#06B6D4"),
+            ("その他",   "expense", "#6B7280"),
+            ("給与",     "income",  "#22C55E"),
+            ("副収入",   "income",  "#10B981"),
+        };
+        using var ins = conn.CreateCommand();
+        ins.CommandText = "INSERT INTO categories (name, type, color, is_default) VALUES (@n, @t, @c, 1)";
+        var pName  = ins.Parameters.Add("@n", SqliteType.Text);
+        var pType  = ins.Parameters.Add("@t", SqliteType.Text);
+        var pColor = ins.Parameters.Add("@c", SqliteType.Text);
+        foreach (var (name, type, color) in defaults)
+        {
+            pName.Value  = name;
+            pType.Value  = type;
+            pColor.Value = color;
+            ins.ExecuteNonQuery();
+        }
+    }
+
+    // ─── カテゴリ ────────────────────────────────────────────
+
+    public List<Category> GetCategories()
+    {
+        var list = new List<Category>();
+        using var conn = CreateConnection();
+        conn.Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT id, name, type, color, is_default FROM categories ORDER BY type, id";
+        using var reader = cmd.ExecuteReader();
+        while (reader.Read())
+            list.Add(new Category
+            {
+                Id        = reader.GetInt32(0),
+                Name      = reader.GetString(1),
+                Type      = reader.GetString(2),
+                Color     = reader.GetString(3),
+                IsDefault = reader.GetInt32(4),
+            });
+        return list;
+    }
+
+    public void CreateCategory(string name, string type, string color)
+    {
+        using var conn = CreateConnection();
+        conn.Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "INSERT INTO categories (name, type, color) VALUES (@n, @t, @c)";
+        cmd.Parameters.AddWithValue("@n", name);
+        cmd.Parameters.AddWithValue("@t", type);
+        cmd.Parameters.AddWithValue("@c", color);
+        cmd.ExecuteNonQuery();
+    }
+
+    public void UpdateCategory(int id, string name, string color)
+    {
+        using var conn = CreateConnection();
+        conn.Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "UPDATE categories SET name = @n, color = @c WHERE id = @id";
+        cmd.Parameters.AddWithValue("@n", name);
+        cmd.Parameters.AddWithValue("@c", color);
+        cmd.Parameters.AddWithValue("@id", id);
+        cmd.ExecuteNonQuery();
+    }
+
+    public void DeleteCategory(int id)
+    {
+        using var conn = CreateConnection();
+        conn.Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "DELETE FROM categories WHERE id = @id AND is_default = 0";
+        cmd.Parameters.AddWithValue("@id", id);
+        cmd.ExecuteNonQuery();
+    }
+
+    // ─── 収支 ─────────────────────────────────────────────────
+
+    public List<Transaction> GetTransactions(int year, int month)
+    {
+        var list = new List<Transaction>();
+        using var conn = CreateConnection();
+        conn.Open();
+        using var cmd = conn.CreateCommand();
+        var ym = $"{year}-{month:D2}";
+        cmd.CommandText = @"
+            SELECT t.id, t.date, t.amount, t.type, t.category_id,
+                   t.memo, t.recurring_id, t.created_at,
+                   c.name, c.color
+            FROM transactions t
+            JOIN categories c ON t.category_id = c.id
+            WHERE strftime('%Y-%m', t.date) = @ym
+            ORDER BY t.date DESC, t.id DESC";
+        cmd.Parameters.AddWithValue("@ym", ym);
+        using var r = cmd.ExecuteReader();
+        while (r.Read())
+            list.Add(new Transaction
+            {
+                Id            = r.GetInt32(0),
+                Date          = r.GetString(1),
+                Amount        = r.GetInt32(2),
+                Type          = r.GetString(3),
+                CategoryId    = r.GetInt32(4),
+                Memo          = r.IsDBNull(5) ? null : r.GetString(5),
+                RecurringId   = r.IsDBNull(6) ? null : r.GetInt32(6),
+                CreatedAt     = r.GetString(7),
+                CategoryName  = r.GetString(8),
+                CategoryColor = r.GetString(9),
+            });
+        return list;
+    }
+
+    public List<Transaction> GetRecentTransactions(int limit)
+    {
+        var list = new List<Transaction>();
+        using var conn = CreateConnection();
+        conn.Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = @"
+            SELECT t.id, t.date, t.amount, t.type, t.category_id,
+                   t.memo, t.recurring_id, t.created_at,
+                   c.name, c.color
+            FROM transactions t
+            JOIN categories c ON t.category_id = c.id
+            ORDER BY t.date DESC, t.id DESC
+            LIMIT @limit";
+        cmd.Parameters.AddWithValue("@limit", limit);
+        using var r = cmd.ExecuteReader();
+        while (r.Read())
+            list.Add(new Transaction
+            {
+                Id            = r.GetInt32(0),
+                Date          = r.GetString(1),
+                Amount        = r.GetInt32(2),
+                Type          = r.GetString(3),
+                CategoryId    = r.GetInt32(4),
+                Memo          = r.IsDBNull(5) ? null : r.GetString(5),
+                RecurringId   = r.IsDBNull(6) ? null : r.GetInt32(6),
+                CreatedAt     = r.GetString(7),
+                CategoryName  = r.GetString(8),
+                CategoryColor = r.GetString(9),
+            });
+        return list;
+    }
+
+    public void CreateTransaction(string date, int amount, string type, int categoryId, string? memo)
+    {
+        using var conn = CreateConnection();
+        conn.Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "INSERT INTO transactions (date, amount, type, category_id, memo) VALUES (@d,@a,@t,@c,@m)";
+        cmd.Parameters.AddWithValue("@d", date);
+        cmd.Parameters.AddWithValue("@a", amount);
+        cmd.Parameters.AddWithValue("@t", type);
+        cmd.Parameters.AddWithValue("@c", categoryId);
+        cmd.Parameters.AddWithValue("@m", (object?)memo ?? DBNull.Value);
+        cmd.ExecuteNonQuery();
+    }
+
+    public void UpdateTransaction(int id, string date, int amount, string type, int categoryId, string? memo)
+    {
+        using var conn = CreateConnection();
+        conn.Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "UPDATE transactions SET date=@d, amount=@a, type=@t, category_id=@c, memo=@m WHERE id=@id";
+        cmd.Parameters.AddWithValue("@d", date);
+        cmd.Parameters.AddWithValue("@a", amount);
+        cmd.Parameters.AddWithValue("@t", type);
+        cmd.Parameters.AddWithValue("@c", categoryId);
+        cmd.Parameters.AddWithValue("@m", (object?)memo ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("@id", id);
+        cmd.ExecuteNonQuery();
+    }
+
+    public void DeleteTransaction(int id)
+    {
+        using var conn = CreateConnection();
+        conn.Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "DELETE FROM transactions WHERE id = @id";
+        cmd.Parameters.AddWithValue("@id", id);
+        cmd.ExecuteNonQuery();
+    }
+
+    // ─── 集計 ─────────────────────────────────────────────────
+
+    public List<MonthlySummary> GetMonthlySummary(int months)
+    {
+        var list = new List<MonthlySummary>();
+        using var conn = CreateConnection();
+        conn.Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = @"
+            SELECT strftime('%Y-%m', date) as yearMonth,
+                   SUM(CASE WHEN type='income'  THEN amount ELSE 0 END) as income,
+                   SUM(CASE WHEN type='expense' THEN amount ELSE 0 END) as expense
+            FROM transactions
+            WHERE date IS NOT NULL
+              AND date >= date('now', '-' || @m || ' months')
+            GROUP BY yearMonth
+            HAVING yearMonth IS NOT NULL
+            ORDER BY yearMonth ASC";
+        cmd.Parameters.AddWithValue("@m", months);
+        using var r = cmd.ExecuteReader();
+        while (r.Read())
+        {
+            if (r.IsDBNull(0)) continue;
+            list.Add(new MonthlySummary
+            {
+                YearMonth = r.GetString(0),
+                Income    = r.IsDBNull(1) ? 0 : r.GetInt32(1),
+                Expense   = r.IsDBNull(2) ? 0 : r.GetInt32(2),
+            });
+        }
+        return list;
+    }
+
+    public List<CategorySummary> GetCategorySummary(int year, int month)
+    {
+        var list = new List<CategorySummary>();
+        using var conn = CreateConnection();
+        conn.Open();
+        using var cmd = conn.CreateCommand();
+        var ym = $"{year}-{month:D2}";
+        cmd.CommandText = @"
+            SELECT t.category_id, c.name, c.color, SUM(t.amount) as total
+            FROM transactions t
+            JOIN categories c ON t.category_id = c.id
+            WHERE t.type = 'expense' AND strftime('%Y-%m', t.date) = @ym
+            GROUP BY t.category_id
+            ORDER BY total DESC";
+        cmd.Parameters.AddWithValue("@ym", ym);
+        using var r = cmd.ExecuteReader();
+        while (r.Read())
+        {
+            if (r.IsDBNull(0) || r.IsDBNull(1) || r.IsDBNull(2) || r.IsDBNull(3)) continue;
+            list.Add(new CategorySummary
+            {
+                CategoryId = r.GetInt32(0),
+                Name       = r.GetString(1),
+                Color      = r.GetString(2),
+                Total      = r.GetInt32(3),
+            });
+        }
+        return list;
+    }
+
+    public List<MonthlySummary> GetAnnualSummary(int year)
+    {
+        var list = new List<MonthlySummary>();
+        using var conn = CreateConnection();
+        conn.Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = @"
+            SELECT strftime('%Y-%m', date) as yearMonth,
+                   SUM(CASE WHEN type='income'  THEN amount ELSE 0 END) as income,
+                   SUM(CASE WHEN type='expense' THEN amount ELSE 0 END) as expense
+            FROM transactions
+            WHERE date IS NOT NULL
+              AND strftime('%Y', date) = @y
+            GROUP BY yearMonth
+            HAVING yearMonth IS NOT NULL
+            ORDER BY yearMonth ASC";
+        cmd.Parameters.AddWithValue("@y", year.ToString());
+        using var r = cmd.ExecuteReader();
+        while (r.Read())
+        {
+            if (r.IsDBNull(0)) continue;
+            list.Add(new MonthlySummary
+            {
+                YearMonth = r.GetString(0),
+                Income    = r.IsDBNull(1) ? 0 : r.GetInt32(1),
+                Expense   = r.IsDBNull(2) ? 0 : r.GetInt32(2),
+            });
+        }
+        return list;
+    }
+
+    // ─── 固定費 ────────────────────────────────────────────────
+
+    public List<RecurringTransaction> GetRecurringTransactions()
+    {
+        var list = new List<RecurringTransaction>();
+        using var conn = CreateConnection();
+        conn.Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = @"
+            SELECT r.id, r.name, r.amount, r.type, r.category_id,
+                   r.day_of_month, r.is_active, r.memo,
+                   c.name, c.color
+            FROM recurring_transactions r
+            JOIN categories c ON r.category_id = c.id
+            ORDER BY r.id";
+        using var r = cmd.ExecuteReader();
+        while (r.Read())
+            list.Add(new RecurringTransaction
+            {
+                Id            = r.GetInt32(0),
+                Name          = r.GetString(1),
+                Amount        = r.GetInt32(2),
+                Type          = r.GetString(3),
+                CategoryId    = r.GetInt32(4),
+                DayOfMonth    = r.GetInt32(5),
+                IsActive      = r.GetInt32(6),
+                Memo          = r.IsDBNull(7) ? null : r.GetString(7),
+                CategoryName  = r.GetString(8),
+                CategoryColor = r.GetString(9),
+            });
+        return list;
+    }
+
+    public void CreateRecurring(RecurringTransaction data)
+    {
+        using var conn = CreateConnection();
+        conn.Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = @"
+            INSERT INTO recurring_transactions
+              (name, amount, type, category_id, day_of_month, is_active, memo)
+            VALUES (@n, @a, @t, @c, @d, @ia, @m)";
+        cmd.Parameters.AddWithValue("@n",  data.Name);
+        cmd.Parameters.AddWithValue("@a",  data.Amount);
+        cmd.Parameters.AddWithValue("@t",  data.Type);
+        cmd.Parameters.AddWithValue("@c",  data.CategoryId);
+        cmd.Parameters.AddWithValue("@d",  data.DayOfMonth);
+        cmd.Parameters.AddWithValue("@ia", data.IsActive);
+        cmd.Parameters.AddWithValue("@m",  (object?)data.Memo ?? DBNull.Value);
+        cmd.ExecuteNonQuery();
+    }
+
+    public void UpdateRecurring(int id, RecurringTransaction data)
+    {
+        using var conn = CreateConnection();
+        conn.Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = @"
+            UPDATE recurring_transactions
+            SET name=@n, amount=@a, type=@t, category_id=@c,
+                day_of_month=@d, is_active=@ia, memo=@m
+            WHERE id=@id";
+        cmd.Parameters.AddWithValue("@n",  data.Name);
+        cmd.Parameters.AddWithValue("@a",  data.Amount);
+        cmd.Parameters.AddWithValue("@t",  data.Type);
+        cmd.Parameters.AddWithValue("@c",  data.CategoryId);
+        cmd.Parameters.AddWithValue("@d",  data.DayOfMonth);
+        cmd.Parameters.AddWithValue("@ia", data.IsActive);
+        cmd.Parameters.AddWithValue("@m",  (object?)data.Memo ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("@id", id);
+        cmd.ExecuteNonQuery();
+    }
+
+    public void DeleteRecurring(int id)
+    {
+        using var conn = CreateConnection();
+        conn.Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "DELETE FROM recurring_transactions WHERE id = @id";
+        cmd.Parameters.AddWithValue("@id", id);
+        cmd.ExecuteNonQuery();
+    }
+
+    public void ApplyRecurring(int year, int month)
+    {
+        var ym = $"{year}-{month:D2}";
+        using var conn = CreateConnection();
+        conn.Open();
+
+        using var selCmd = conn.CreateCommand();
+        selCmd.CommandText = @"
+            SELECT id, amount, type, category_id, day_of_month, memo
+            FROM recurring_transactions
+            WHERE is_active = 1
+              AND id NOT IN (
+                SELECT recurring_id FROM transactions
+                WHERE recurring_id IS NOT NULL
+                  AND strftime('%Y-%m', date) = @ym
+              )";
+        selCmd.Parameters.AddWithValue("@ym", ym);
+
+        var pending = new List<(int id, int amount, string type, int catId, int day, string? memo)>();
+        using (var r = selCmd.ExecuteReader())
+            while (r.Read())
+                pending.Add((
+                    r.GetInt32(0), r.GetInt32(1), r.GetString(2),
+                    r.GetInt32(3), r.GetInt32(4),
+                    r.IsDBNull(5) ? null : r.GetString(5)
+                ));
+
+        foreach (var (id, amount, type, catId, dom, memo) in pending)
+        {
+            var daysInMonth = DateTime.DaysInMonth(year, month);
+            var day = Math.Min(dom, daysInMonth);
+            var date = $"{ym}-{day:D2}";
+            using var ins = conn.CreateCommand();
+            ins.CommandText = @"
+                INSERT INTO transactions (date, amount, type, category_id, memo, recurring_id)
+                VALUES (@d, @a, @t, @c, @m, @rid)";
+            ins.Parameters.AddWithValue("@d",   date);
+            ins.Parameters.AddWithValue("@a",   amount);
+            ins.Parameters.AddWithValue("@t",   type);
+            ins.Parameters.AddWithValue("@c",   catId);
+            ins.Parameters.AddWithValue("@m",   (object?)memo ?? DBNull.Value);
+            ins.Parameters.AddWithValue("@rid", id);
+            ins.ExecuteNonQuery();
+        }
+    }
+
+    // ─── 予算 ─────────────────────────────────────────────────
+
+    public List<Budget> GetBudgets(int year, int month)
+    {
+        var list = new List<Budget>();
+        using var conn = CreateConnection();
+        conn.Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT id, year, month, category_id, amount FROM budgets WHERE year=@y AND month=@m";
+        cmd.Parameters.AddWithValue("@y", year);
+        cmd.Parameters.AddWithValue("@m", month);
+        using var r = cmd.ExecuteReader();
+        while (r.Read())
+            list.Add(new Budget
+            {
+                Id         = r.GetInt32(0),
+                Year       = r.GetInt32(1),
+                Month      = r.GetInt32(2),
+                CategoryId = r.IsDBNull(3) ? null : r.GetInt32(3),
+                Amount     = r.GetInt32(4),
+            });
+        return list;
+    }
+
+    public void SetBudget(int year, int month, int? categoryId, int amount)
+    {
+        using var conn = CreateConnection();
+        conn.Open();
+
+        bool exists;
+        using (var check = conn.CreateCommand())
+        {
+            if (categoryId == null)
+            {
+                check.CommandText = "SELECT COUNT(*) FROM budgets WHERE year=@y AND month=@m AND category_id IS NULL";
+            }
+            else
+            {
+                check.CommandText = "SELECT COUNT(*) FROM budgets WHERE year=@y AND month=@m AND category_id=@c";
+                check.Parameters.AddWithValue("@c", categoryId.Value);
+            }
+            check.Parameters.AddWithValue("@y", year);
+            check.Parameters.AddWithValue("@m", month);
+            exists = (long)(check.ExecuteScalar() ?? 0L) > 0;
+        }
+
+        using var cmd = conn.CreateCommand();
+        if (exists)
+        {
+            if (categoryId == null)
+                cmd.CommandText = "UPDATE budgets SET amount=@a WHERE year=@y AND month=@m AND category_id IS NULL";
+            else
+            {
+                cmd.CommandText = "UPDATE budgets SET amount=@a WHERE year=@y AND month=@m AND category_id=@c";
+                cmd.Parameters.AddWithValue("@c", categoryId.Value);
+            }
+        }
+        else
+        {
+            cmd.CommandText = "INSERT INTO budgets (year, month, category_id, amount) VALUES (@y, @m, @c, @a)";
+            cmd.Parameters.AddWithValue("@c", (object?)categoryId ?? DBNull.Value);
+        }
+        cmd.Parameters.AddWithValue("@y", year);
+        cmd.Parameters.AddWithValue("@m", month);
+        cmd.Parameters.AddWithValue("@a", amount);
+        cmd.ExecuteNonQuery();
+    }
+}
