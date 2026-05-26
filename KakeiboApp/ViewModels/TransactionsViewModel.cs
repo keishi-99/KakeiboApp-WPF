@@ -91,7 +91,7 @@ public partial class TransactionsViewModel : ObservableObject
     {
         EditingId    = t.Id;
         IsEditing    = true;
-        FormDate     = DateTime.TryParse(t.Date, out var dt) ? dt : DateTime.Now;
+        FormDate     = DateTime.TryParseExact(t.Date, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var dt) ? dt : DateTime.Now;
         FormAmount   = t.Amount.ToString();
         FormType     = t.Type;
         FormMemo     = t.Memo ?? "";
