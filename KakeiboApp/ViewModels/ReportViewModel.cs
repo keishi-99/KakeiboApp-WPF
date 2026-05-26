@@ -19,21 +19,11 @@ public class MonthlyRow
     public bool   HasData => Income > 0 || Expense > 0;
 }
 
-public class CategoryBreakdownItem
-{
-    public string Name       { get; set; } = "";
-    public string Color      { get; set; } = "";
-    public int    Amount     { get; set; }
-    public double Ratio      { get; set; }
-    public string RatioLabel => $"{Ratio:0.#}%";
-}
-
 public partial class ReportViewModel : ObservableObject
 {
     private readonly DatabaseService _db;
 
-    [ObservableProperty] private int _year  = DateTime.Now.Year;
-    [ObservableProperty] private int _month = DateTime.Now.Month;
+    [ObservableProperty] private int _year = DateTime.Now.Year;
 
     [ObservableProperty] private int _totalIncome;
     [ObservableProperty] private int _totalExpense;
@@ -44,14 +34,7 @@ public partial class ReportViewModel : ObservableObject
     [ObservableProperty] private ISeries[] _barSeries  = [];
     [ObservableProperty] private Axis[]    _barXAxes   = [];
 
-    [ObservableProperty] private ObservableCollection<MonthlyRow>             _monthlyRows     = [];
-    [ObservableProperty] private ObservableCollection<CategoryBreakdownItem>  _monthlyExpenses = [];
-    [ObservableProperty] private ObservableCollection<CategoryBreakdownItem>  _monthlyIncomes  = [];
-    [ObservableProperty] private ObservableCollection<CategoryBreakdownItem>  _annualExpenses  = [];
-    [ObservableProperty] private ObservableCollection<CategoryBreakdownItem>  _annualIncomes   = [];
-
-    [ObservableProperty] private int _monthlyExpenseTotal;
-    [ObservableProperty] private int _monthlyIncomeTotal;
+    [ObservableProperty] private ObservableCollection<MonthlyRow> _monthlyRows = [];
 
     private static readonly string[] MonthLabels =
         ["1月","2月","3月","4月","5月","6月","7月","8月","9月","10月","11月","12月"];
@@ -59,12 +42,6 @@ public partial class ReportViewModel : ObservableObject
     public ReportViewModel(DatabaseService db) => _db = db;
 
     public void Load()
-    {
-        LoadAnnual();
-        LoadMonthlyCategory();
-    }
-
-    private void LoadAnnual()
     {
         var summary = _db.GetAnnualSummary(Year);
 
@@ -111,79 +88,10 @@ public partial class ReportViewModel : ObservableObject
 
         LineXAxes = [new Axis { Labels = MonthLabels, TextSize = 11 }];
         BarXAxes  = [new Axis { Labels = MonthLabels, TextSize = 11 }];
-
-        // 年間カテゴリ集計
-        AnnualExpenses = BuildBreakdown(_db.GetAnnualCategorySummary(Year, "expense"));
-        AnnualIncomes  = BuildBreakdown(_db.GetAnnualCategorySummary(Year, "income"));
     }
 
-    private void LoadMonthlyCategory()
-    {
-        var expenses = _db.GetCategorySummaryByType(Year, Month, "expense");
-        var incomes  = _db.GetCategorySummaryByType(Year, Month, "income");
+    partial void OnYearChanged(int value) => Load();
 
-        MonthlyExpenseTotal = expenses.Sum(c => c.Total);
-        MonthlyIncomeTotal  = incomes.Sum(c => c.Total);
-
-        MonthlyExpenses = BuildBreakdown(expenses);
-        MonthlyIncomes  = BuildBreakdown(incomes);
-    }
-
-    private static ObservableCollection<CategoryBreakdownItem> BuildBreakdown(List<CategorySummary> items)
-    {
-        var total = items.Sum(c => c.Total);
-        return new ObservableCollection<CategoryBreakdownItem>(
-            items.Select(c => new CategoryBreakdownItem
-            {
-                Name   = c.Name,
-                Color  = c.Color,
-                Amount = c.Total,
-                Ratio  = total > 0 ? Math.Round(c.Total * 100.0 / total, 1) : 0,
-            })
-        );
-    }
-
-    partial void OnYearChanged(int value)  => Load();
-    partial void OnMonthChanged(int value) => LoadMonthlyCategory();
-
-    [RelayCommand] private void PrevYear()  => Year--;
-    [RelayCommand] private void NextYear()  => Year++;
-
-    [RelayCommand]
-    private void PrevMonth()
-    {
-        if (Month == 1)
-        {
-            SetYearMonth(Year - 1, 12);
-        }
-        else
-        {
-            Month--;
-        }
-    }
-
-    [RelayCommand]
-    private void NextMonth()
-    {
-        if (Month == 12)
-        {
-            SetYearMonth(Year + 1, 1);
-        }
-        else
-        {
-            Month++;
-        }
-    }
-
-    // 年またぎ時に Year と Month を同時に更新し、DB問い合わせを1回だけ実行する
-    private void SetYearMonth(int year, int month)
-    {
-#pragma warning disable MVVMTK0034
-        _year  = year;
-        _month = month;
-#pragma warning restore MVVMTK0034
-        OnPropertyChanged(nameof(Year));
-        OnPropertyChanged(nameof(Month));
-        Load();
-    }
+    [RelayCommand] private void PrevYear() => Year--;
+    [RelayCommand] private void NextYear() => Year++;
 }
