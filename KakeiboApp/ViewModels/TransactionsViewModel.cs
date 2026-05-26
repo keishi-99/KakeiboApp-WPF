@@ -64,10 +64,10 @@ public partial class TransactionsViewModel : ObservableObject
 
         if (!string.IsNullOrWhiteSpace(SearchText))
         {
-            var kw = SearchText.Trim().ToLower();
+            var kw = SearchText.Trim();
             filtered = filtered.Where(t =>
-                (t.Memo         != null && t.Memo.ToLower().Contains(kw)) ||
-                t.CategoryName.ToLower().Contains(kw));
+                (t.Memo         != null && t.Memo.Contains(kw, StringComparison.OrdinalIgnoreCase)) ||
+                t.CategoryName.Contains(kw, StringComparison.OrdinalIgnoreCase));
         }
 
         if (!string.IsNullOrEmpty(FilterType))
@@ -199,12 +199,23 @@ public partial class TransactionsViewModel : ObservableObject
         foreach (var t in Transactions)
         {
             var type = t.Type == "income" ? "収入" : "支出";
-            // カンマを含む可能性があるフィールドはダブルクォートで囲む
-            var category = $"\"{t.CategoryName}\"";
+            // カンマ・ダブルクォートを含む可能性があるフィールドをRFC 4180形式でエスケープ
+            var category = $"\"{t.CategoryName.Replace("\"", "\"\"")}\"";
             var memo     = $"\"{t.Memo?.Replace("\"", "\"\"") ?? ""}\"";
             sb.AppendLine($"{t.Date},{type},{category},{t.Amount},{memo}");
         }
 
-        File.WriteAllText(dlg.FileName, sb.ToString(), new UTF8Encoding(true));
+        try
+        {
+            File.WriteAllText(dlg.FileName, sb.ToString(), new UTF8Encoding(true));
+        }
+        catch (Exception ex)
+        {
+            System.Windows.MessageBox.Show(
+                $"CSVファイルの保存中にエラーが発生しました:\n{ex.Message}",
+                "エラー",
+                System.Windows.MessageBoxButton.OK,
+                System.Windows.MessageBoxImage.Error);
+        }
     }
 }
