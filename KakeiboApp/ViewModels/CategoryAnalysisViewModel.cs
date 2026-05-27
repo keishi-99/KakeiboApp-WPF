@@ -19,13 +19,15 @@ public partial class CategoryAnalysisViewModel : ObservableObject
 {
     private readonly DatabaseService _db;
 
-    [ObservableProperty] private int _year  = DateTime.Now.Year;
-    [ObservableProperty] private int _month = DateTime.Now.Month;
+    [ObservableProperty] private DateTime _currentDate = new(DateTime.Now.Year, DateTime.Now.Month, 1);
 
     [ObservableProperty] private ObservableCollection<CategoryBreakdownItem> _monthlyExpenses = [];
     [ObservableProperty] private ObservableCollection<CategoryBreakdownItem> _monthlyIncomes  = [];
     [ObservableProperty] private ObservableCollection<CategoryBreakdownItem> _annualExpenses  = [];
     [ObservableProperty] private ObservableCollection<CategoryBreakdownItem> _annualIncomes   = [];
+
+    public int Year  => CurrentDate.Year;
+    public int Month => CurrentDate.Month;
 
     public CategoryAnalysisViewModel(DatabaseService db) => _db = db;
 
@@ -63,34 +65,15 @@ public partial class CategoryAnalysisViewModel : ObservableObject
         );
     }
 
-    partial void OnYearChanged(int value)  => Load();
-    partial void OnMonthChanged(int value) => LoadMonthly();
-
-    [RelayCommand] private void PrevYear() => Year--;
-    [RelayCommand] private void NextYear() => Year++;
-
-    [RelayCommand]
-    private void PrevMonth()
+    partial void OnCurrentDateChanged(DateTime value)
     {
-        if (Month == 1) SetYearMonth(Year - 1, 12);
-        else Month--;
-    }
-
-    [RelayCommand]
-    private void NextMonth()
-    {
-        if (Month == 12) SetYearMonth(Year + 1, 1);
-        else Month++;
-    }
-
-    private void SetYearMonth(int year, int month)
-    {
-#pragma warning disable MVVMTK0034
-        _year  = year;
-        _month = month;
-#pragma warning restore MVVMTK0034
         OnPropertyChanged(nameof(Year));
         OnPropertyChanged(nameof(Month));
         Load();
     }
+
+    [RelayCommand] private void PrevYear()  => CurrentDate = CurrentDate.AddYears(-1);
+    [RelayCommand] private void NextYear()  => CurrentDate = CurrentDate.AddYears(1);
+    [RelayCommand] private void PrevMonth() => CurrentDate = CurrentDate.AddMonths(-1);
+    [RelayCommand] private void NextMonth() => CurrentDate = CurrentDate.AddMonths(1);
 }
