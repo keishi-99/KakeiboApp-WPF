@@ -24,3 +24,8 @@ obj/
 # OS
 Thumbs.db
 .DS_Store
+
+# publish artifacts
+KakeiboApp/publish_out/
+KakeiboApp/publish_folder/
+KakeiboApp/*.zip
