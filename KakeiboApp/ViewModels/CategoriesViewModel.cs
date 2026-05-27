@@ -101,21 +101,23 @@ public partial class CategoriesViewModel : ObservableObject
     private void MoveUp(Category c)
     {
         var idx = Displayed.IndexOf(c);
+        if (idx <= 0) return;
         var prev = Displayed[idx - 1];
         _db.SwapCategorySortOrder(c.Id, c.SortOrder, prev.Id, prev.SortOrder);
         Load();
     }
-    private bool CanMoveUp(Category c) => Displayed.IndexOf(c) > 0;
+    private bool CanMoveUp(Category c) => c is not null && Displayed.IndexOf(c) > 0;
 
     [RelayCommand(CanExecute = nameof(CanMoveDown))]
     private void MoveDown(Category c)
     {
         var idx = Displayed.IndexOf(c);
+        if (idx < 0 || idx >= Displayed.Count - 1) return;
         var next = Displayed[idx + 1];
         _db.SwapCategorySortOrder(c.Id, c.SortOrder, next.Id, next.SortOrder);
         Load();
     }
-    private bool CanMoveDown(Category c) => Displayed.IndexOf(c) < Displayed.Count - 1;
+    private bool CanMoveDown(Category c) => c is not null && Displayed.IndexOf(c) is var i && i >= 0 && i < Displayed.Count - 1;
 
     [RelayCommand]
     private void SelectColor(string color) => FormColor = color;
