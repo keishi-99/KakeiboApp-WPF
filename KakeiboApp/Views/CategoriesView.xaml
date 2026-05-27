@@ -89,34 +89,14 @@
                                     </Border>
 
                                     <StackPanel Grid.Column="3" Orientation="Horizontal">
-                                        <!-- 上へ移動（先頭行は無効） -->
                                         <Button Style="{StaticResource MaterialDesignIconButton}" Width="28" Height="28"
                                                 Command="{Binding DataContext.MoveUpCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                                 CommandParameter="{Binding}">
-                                            <Button.IsEnabled>
-                                                <MultiBinding>
-                                                    <MultiBinding.Converter>
-                                                        <conv:NotFirstItemConverter />
-                                                    </MultiBinding.Converter>
-                                                    <Binding />
-                                                    <Binding Path="DataContext.Displayed" RelativeSource="{RelativeSource AncestorType=ItemsControl}" />
-                                                </MultiBinding>
-                                            </Button.IsEnabled>
                                             <materialDesign:PackIcon Kind="ArrowUp" Width="14" Height="14" />
                                         </Button>
-                                        <!-- 下へ移動（末尾行は無効） -->
                                         <Button Style="{StaticResource MaterialDesignIconButton}" Width="28" Height="28"
                                                 Command="{Binding DataContext.MoveDownCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                                 CommandParameter="{Binding}">
-                                            <Button.IsEnabled>
-                                                <MultiBinding>
-                                                    <MultiBinding.Converter>
-                                                        <conv:NotLastItemConverter />
-                                                    </MultiBinding.Converter>
-                                                    <Binding />
-                                                    <Binding Path="DataContext.Displayed" RelativeSource="{RelativeSource AncestorType=ItemsControl}" />
-                                                </MultiBinding>
-                                            </Button.IsEnabled>
                                             <materialDesign:PackIcon Kind="ArrowDown" Width="14" Height="14" />
                                         </Button>
                                         <Button Style="{StaticResource MaterialDesignIconButton}" Width="28" Height="28"
