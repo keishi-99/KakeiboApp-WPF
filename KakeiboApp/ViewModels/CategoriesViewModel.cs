@@ -97,7 +97,7 @@ public partial class CategoriesViewModel : ObservableObject
         Load();
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanMoveUp))]
     private void MoveUp(Category c)
     {
         var idx = Displayed.IndexOf(c);
@@ -106,8 +106,9 @@ public partial class CategoriesViewModel : ObservableObject
         _db.SwapCategorySortOrder(c.Id, c.SortOrder, prev.Id, prev.SortOrder);
         Load();
     }
+    private bool CanMoveUp(Category c) => c is not null && Displayed.IndexOf(c) > 0;
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanMoveDown))]
     private void MoveDown(Category c)
     {
         var idx = Displayed.IndexOf(c);
@@ -116,6 +117,7 @@ public partial class CategoriesViewModel : ObservableObject
         _db.SwapCategorySortOrder(c.Id, c.SortOrder, next.Id, next.SortOrder);
         Load();
     }
+    private bool CanMoveDown(Category c) => c is not null && Displayed.IndexOf(c) is var i && i >= 0 && i < Displayed.Count - 1;
 
     [RelayCommand]
     private void SelectColor(string color) => FormColor = color;
