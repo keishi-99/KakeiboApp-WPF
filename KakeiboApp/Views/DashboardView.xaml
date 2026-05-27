@@ -16,7 +16,7 @@
 
     <StackPanel Margin="24" MaxWidth="900">
         <!-- タイトル -->
-        <TextBlock Text="{Binding Source={x:Static sys:DateTime.Now}, StringFormat={}{0:yyyy}年{0:M}月の家計, Converter={x:Null}}"
+        <TextBlock Text="{Binding Source={x:Static sys:DateTime.Now}, StringFormat={}{0:yyyy年M月の家計}}"
                    FontSize="20" FontWeight="Bold" Foreground="#1E293B" Margin="0,0,0,16"
                    xmlns:sys="clr-namespace:System;assembly=mscorlib" />
 
