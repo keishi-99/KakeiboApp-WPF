@@ -60,8 +60,8 @@ public class DatabaseService
             );
         ";
         cmd.ExecuteNonQuery();
-        MigrateSortOrder(conn);
         SeedDefaultCategories(conn);
+        MigrateSortOrder(conn);
     }
 
     private static void MigrateSortOrder(SqliteConnection conn)
