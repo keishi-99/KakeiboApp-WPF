@@ -60,7 +60,26 @@ public class DatabaseService
             );
         ";
         cmd.ExecuteNonQuery();
+        MigrateSortOrder(conn);
         SeedDefaultCategories(conn);
+    }
+
+    private static void MigrateSortOrder(SqliteConnection conn)
+    {
+        // sort_order 列が未存在なら追加し、既存行に id ベースの初期値を設定する
+        using var check = conn.CreateCommand();
+        check.CommandText = "SELECT COUNT(*) FROM pragma_table_info('categories') WHERE name='sort_order'";
+        var exists = (long)(check.ExecuteScalar() ?? 0L) > 0;
+        if (!exists)
+        {
+            using var alter = conn.CreateCommand();
+            alter.CommandText = "ALTER TABLE categories ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0";
+            alter.ExecuteNonQuery();
+
+            using var init = conn.CreateCommand();
+            init.CommandText = "UPDATE categories SET sort_order = id WHERE sort_order = 0";
+            init.ExecuteNonQuery();
+        }
     }
 
     private void SeedDefaultCategories(SqliteConnection conn)
@@ -103,7 +122,7 @@ public class DatabaseService
         using var conn = CreateConnection();
         conn.Open();
         using var cmd = conn.CreateCommand();
-        cmd.CommandText = "SELECT id, name, type, color, is_default FROM categories ORDER BY type, id";
+        cmd.CommandText = "SELECT id, name, type, color, is_default, sort_order FROM categories ORDER BY type, sort_order, id";
         using var reader = cmd.ExecuteReader();
         while (reader.Read())
             list.Add(new Category
@@ -113,6 +132,7 @@ public class DatabaseService
                 Type      = reader.GetString(2),
                 Color     = reader.GetString(3),
                 IsDefault = reader.GetInt32(4),
+                SortOrder = reader.GetInt32(5),
             });
         return list;
     }
@@ -122,11 +142,29 @@ public class DatabaseService
         using var conn = CreateConnection();
         conn.Open();
         using var cmd = conn.CreateCommand();
-        cmd.CommandText = "INSERT INTO categories (name, type, color) VALUES (@n, @t, @c)";
+        cmd.CommandText = @"
+            INSERT INTO categories (name, type, color, sort_order)
+            VALUES (@n, @t, @c,
+                (SELECT COALESCE(MAX(sort_order), 0) + 1 FROM categories WHERE type = @t))";
         cmd.Parameters.AddWithValue("@n", name);
         cmd.Parameters.AddWithValue("@t", type);
         cmd.Parameters.AddWithValue("@c", color);
         cmd.ExecuteNonQuery();
+    }
+
+    public void SwapCategorySortOrder(int idA, int orderA, int idB, int orderB)
+    {
+        using var conn = CreateConnection();
+        conn.Open();
+        using var tx  = conn.BeginTransaction();
+        using var cmd = conn.CreateCommand();
+        cmd.Transaction = tx;
+        cmd.CommandText = "UPDATE categories SET sort_order = @o WHERE id = @id";
+        var pOrder = cmd.Parameters.Add("@o",   SqliteType.Integer);
+        var pId    = cmd.Parameters.Add("@id",  SqliteType.Integer);
+        pOrder.Value = orderB; pId.Value = idA; cmd.ExecuteNonQuery();
+        pOrder.Value = orderA; pId.Value = idB; cmd.ExecuteNonQuery();
+        tx.Commit();
     }
 
     public void UpdateCategory(int id, string name, string color)
