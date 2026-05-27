@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Data;
@@ -97,5 +98,29 @@ public class TypeLabelToBrushConverter : IValueConverter
         return new SolidColorBrush(Colors.Gray);
     }
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+        => throw new NotSupportedException();
+}
+
+/// <summary>アイテムがコレクションの先頭でなければ true を返す（上矢印ボタンの活性制御）</summary>
+public class NotFirstItemConverter : IMultiValueConverter
+{
+    public object Convert(object[] values, Type targetType, object parameter, CultureInfo culture)
+    {
+        if (values.Length < 2 || values[0] is null || values[1] is not IList list) return false;
+        return list.Count > 0 && !ReferenceEquals(list[0], values[0]);
+    }
+    public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture)
+        => throw new NotSupportedException();
+}
+
+/// <summary>アイテムがコレクションの末尾でなければ true を返す（下矢印ボタンの活性制御）</summary>
+public class NotLastItemConverter : IMultiValueConverter
+{
+    public object Convert(object[] values, Type targetType, object parameter, CultureInfo culture)
+    {
+        if (values.Length < 2 || values[0] is null || values[1] is not IList list) return false;
+        return list.Count > 0 && !ReferenceEquals(list[list.Count - 1], values[0]);
+    }
+    public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture)
         => throw new NotSupportedException();
 }
