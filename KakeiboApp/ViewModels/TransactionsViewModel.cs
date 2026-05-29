@@ -29,6 +29,10 @@ public partial class TransactionsViewModel : ObservableObject
     [ObservableProperty] private string _searchText = "";
     [ObservableProperty] private string _filterType = "";
 
+    // CSVインポートダイアログ用
+    [ObservableProperty] private bool _showCsvDialog;
+    public CsvImportViewModel CsvImport { get; } = new();
+
     // ダイアログ用
     [ObservableProperty] private bool      _showDialog;
     [ObservableProperty] private bool      _isEditing;
@@ -184,6 +188,52 @@ public partial class TransactionsViewModel : ObservableObject
     {
         _db.DeleteTransaction(t.Id);
         Load();
+    }
+
+    [RelayCommand]
+    private void ImportCsv()
+    {
+        var dlg = new OpenFileDialog
+        {
+            Filter     = "CSVファイル (*.csv)|*.csv",
+            DefaultExt = ".csv",
+        };
+        if (dlg.ShowDialog() != true) return;
+        CsvImport.Load(dlg.FileName);
+        ShowCsvDialog = true;
+    }
+
+    [RelayCommand]
+    private void CancelCsvImport() => ShowCsvDialog = false;
+
+    [RelayCommand]
+    private void ExecuteCsvImport()
+    {
+        var rows = CsvImport.GetImportRows();
+        if (rows.Count == 0)
+        {
+            System.Windows.MessageBox.Show(
+                "インポートできるデータがありませんでした。\n列マッピングと金額のパース実装を確認してください。",
+                "インポート",
+                System.Windows.MessageBoxButton.OK,
+                System.Windows.MessageBoxImage.Warning);
+            return;
+        }
+        var catId  = _db.GetOrCreateUnclassifiedCategory(CsvImport.ImportType);
+        var dbRows = rows.Select(r => (r.date, r.amount, r.type, catId, r.memo)).ToList();
+        var count  = _db.BulkInsertTransactions(dbRows);
+        ShowCsvDialog = false;
+
+        // インポートした最初のデータの年月に移動
+        if (rows.Count > 0 && DateTime.TryParse(rows[0].date, out var dt))
+        { Year = dt.Year; Month = dt.Month; }
+        else Load();
+
+        System.Windows.MessageBox.Show(
+            $"{count} 件をインポートしました。カテゴリは「未分類」として登録されています。",
+            "インポート完了",
+            System.Windows.MessageBoxButton.OK,
+            System.Windows.MessageBoxImage.Information);
     }
 
     [RelayCommand]

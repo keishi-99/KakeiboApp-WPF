@@ -33,6 +33,14 @@
                 </StackPanel>
                 <StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
                     <Button Style="{StaticResource MaterialDesignOutlinedButton}"
+                            Command="{Binding ImportCsvCommand}"
+                            Margin="0,0,8,0">
+                        <StackPanel Orientation="Horizontal">
+                            <materialDesign:PackIcon Kind="Upload" Width="16" Height="16" Margin="0,0,4,0" />
+                            <TextBlock Text="CSV インポート" />
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource MaterialDesignOutlinedButton}"
                             Command="{Binding ExportCsvCommand}"
                             Margin="0,0,8,0">
                         <StackPanel Orientation="Horizontal">
@@ -187,6 +195,136 @@
                 </DataGrid>
             </materialDesign:Card>
         </StackPanel>
+
+        <!-- CSVインポートダイアログオーバーレイ -->
+        <Grid Visibility="{Binding ShowCsvDialog, Converter={StaticResource BoolToVis}}"
+              Background="#80000000">
+            <materialDesign:Card Width="500" Padding="24" VerticalAlignment="Center" HorizontalAlignment="Center">
+                <StackPanel>
+                    <TextBlock Text="CSV インポート" FontSize="16" FontWeight="Bold"
+                               Foreground="{DynamicResource AppPrimaryFg}" Margin="0,0,0,16"/>
+
+                    <!-- 列の内容プレビュー（1行目のサンプル値を表示） -->
+                    <TextBlock Text="列の内容（1行目）" FontSize="12"
+                               Foreground="{DynamicResource AppSecondaryFg}" Margin="0,0,0,6"/>
+                    <ScrollViewer MaxHeight="160" VerticalScrollBarVisibility="Auto" Margin="0,0,0,16">
+                        <ItemsControl ItemsSource="{Binding CsvImport.ColumnInfo}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="0,2">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="160"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="{Binding Header}"
+                                                   FontWeight="SemiBold" Foreground="{DynamicResource AppPrimaryFg}"
+                                                   TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Grid.Column="1" Text="{Binding Sample}"
+                                                   Foreground="{DynamicResource AppSecondaryFg}"
+                                                   TextTrimming="CharacterEllipsis"/>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+
+                    <!-- 列マッピング設定 -->
+                    <TextBlock Text="列マッピング設定" FontSize="12"
+                               Foreground="{DynamicResource AppSecondaryFg}" Margin="0,0,0,8"/>
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="80"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="日付列" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource AppPrimaryFg}"/>
+                        <ComboBox Grid.Column="1" ItemsSource="{Binding CsvImport.Headers}"
+                                  SelectedItem="{Binding CsvImport.DateColumn}"
+                                  Style="{StaticResource MaterialDesignOutlinedComboBox}"/>
+                    </Grid>
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="80"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="金額列" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource AppPrimaryFg}"/>
+                        <ComboBox Grid.Column="1" ItemsSource="{Binding CsvImport.Headers}"
+                                  SelectedItem="{Binding CsvImport.AmountColumn}"
+                                  Style="{StaticResource MaterialDesignOutlinedComboBox}"/>
+                    </Grid>
+                    <Grid Margin="0,0,0,16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="80"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="メモ列" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource AppPrimaryFg}"/>
+                        <ComboBox Grid.Column="1" ItemsSource="{Binding CsvImport.Headers}"
+                                  SelectedItem="{Binding CsvImport.MemoColumn}"
+                                  Style="{StaticResource MaterialDesignOutlinedComboBox}"/>
+                    </Grid>
+
+                    <!-- 種別選択 -->
+                    <Grid Margin="0,0,0,20">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Button Grid.Column="0" Margin="0,0,4,0" Content="支出"
+                                Command="{Binding CsvImport.SetImportTypeCommand}" CommandParameter="expense">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource MaterialDesignRaisedButton}">
+                                    <Setter Property="Background" Value="{DynamicResource AppToggleInactiveBg}"/>
+                                    <Setter Property="Foreground" Value="{DynamicResource AppToggleInactiveFg}"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding CsvImport.ImportType}" Value="expense">
+                                            <Setter Property="Background" Value="#EF4444"/>
+                                            <Setter Property="Foreground" Value="White"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                        <Button Grid.Column="1" Margin="4,0,0,0" Content="収入"
+                                Command="{Binding CsvImport.SetImportTypeCommand}" CommandParameter="income">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource MaterialDesignRaisedButton}">
+                                    <Setter Property="Background" Value="{DynamicResource AppToggleInactiveBg}"/>
+                                    <Setter Property="Foreground" Value="{DynamicResource AppToggleInactiveFg}"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding CsvImport.ImportType}" Value="income">
+                                            <Setter Property="Background" Value="#22C55E"/>
+                                            <Setter Property="Foreground" Value="White"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                    </Grid>
+
+                    <!-- アクションボタン -->
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Button Grid.Column="0" Margin="0,0,4,0" Content="キャンセル"
+                                Style="{StaticResource MaterialDesignOutlinedButton}"
+                                Command="{Binding CancelCsvImportCommand}"/>
+                        <Button Grid.Column="1" Margin="4,0,0,0"
+                                Style="{StaticResource MaterialDesignRaisedButton}"
+                                Command="{Binding ExecuteCsvImportCommand}">
+                            <TextBlock>
+                                <Run Text="インポート ("/>
+                                <Run Text="{Binding CsvImport.RowCount, Mode=OneWay}"/>
+                                <Run Text=" 件)"/>
+                            </TextBlock>
+                        </Button>
+                    </Grid>
+                </StackPanel>
+            </materialDesign:Card>
+        </Grid>
 
         <!-- ダイアログオーバーレイ -->
         <Grid Visibility="{Binding ShowDialog, Converter={StaticResource BoolToVis}}"
