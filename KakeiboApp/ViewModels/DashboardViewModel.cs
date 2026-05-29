@@ -84,7 +84,7 @@ public partial class DashboardViewModel : ObservableObject {
         PieSeries = category.Select(c => (ISeries)new PieSeries<ObservableValue> {
             Name = c.Name,
             Values = [new ObservableValue(c.Total)],
-            Fill = new SolidColorPaint(SKColor.Parse(c.Color)),
+            Fill = new SolidColorPaint(SKColor.TryParse(c.Color, out var color) ? color : SKColors.Gray),
         }).ToArray();
 
         RecentTransactions = new ObservableCollection<Transaction>(recent);

@@ -42,8 +42,9 @@ public partial class CsvImportViewModel : ObservableObject {
     public List<(string date, int amount, string type, string? memo)> GetImportRows() {
         if (DateColumn == null || AmountColumn == null) return [];
 
-        int dateIdx = Headers.IndexOf(DateColumn);
+        int dateIdx   = Headers.IndexOf(DateColumn);
         int amountIdx = Headers.IndexOf(AmountColumn);
+        if (dateIdx < 0 || amountIdx < 0) return [];
         int memoIdx = MemoColumn != null ? Headers.IndexOf(MemoColumn) : -1;
 
         var result = new List<(string, int, string, string?)>();
@@ -69,14 +70,14 @@ public partial class CsvImportViewModel : ObservableObject {
         return null;
     }
 
-    // TODO(human): 以下の形式に対応する TryParseAmount を実装してください
-    // 例: "3,500" → 3500, "¥3,500" → 3500, "-3,500" → 3500（絶対値）, "3500" → 3500
     public static bool TryParseAmount(string raw, out int result) {
         var cleaned = raw.Trim()
             .Replace(",", "")
-            .Replace("-", "")
+            .Replace("￥", "")
             .Replace("¥", "");
-        if (int.TryParse(cleaned, out result)) {
+        if (double.TryParse(cleaned, System.Globalization.NumberStyles.Any,
+                System.Globalization.CultureInfo.InvariantCulture, out var val)) {
+            result = (int)Math.Abs(val);
             return true;
         }
         result = 0;

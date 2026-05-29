@@ -14,8 +14,10 @@ public partial class TransactionsViewModel : ObservableObject
     private readonly DatabaseService _db;
     private List<Transaction> _allTransactions = [];
 
-    [ObservableProperty] private int _year  = DateTime.Now.Year;
-    [ObservableProperty] private int _month = DateTime.Now.Month;
+    [ObservableProperty] private DateTime _selectedMonth = new(DateTime.Now.Year, DateTime.Now.Month, 1);
+
+    public int Year  => SelectedMonth.Year;
+    public int Month => SelectedMonth.Month;
 
     [ObservableProperty] private ObservableCollection<Transaction> _transactions = [];
     [ObservableProperty] private ObservableCollection<Category>    _filteredCategories = [];
@@ -83,8 +85,13 @@ public partial class TransactionsViewModel : ObservableObject
     partial void OnSearchTextChanged(string value) => ApplyFilter();
     partial void OnFilterTypeChanged(string value) => ApplyFilter();
     partial void OnFormTypeChanged(string value) => UpdateFilteredCategories();
-    partial void OnYearChanged(int value)  => Load();
-    partial void OnMonthChanged(int value) => Load();
+
+    partial void OnSelectedMonthChanged(DateTime value)
+    {
+        OnPropertyChanged(nameof(Year));
+        OnPropertyChanged(nameof(Month));
+        Load();
+    }
 
     private void UpdateFilteredCategories()
     {
@@ -94,18 +101,10 @@ public partial class TransactionsViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void PrevMonth()
-    {
-        if (Month == 1) { Year--; Month = 12; }
-        else Month--;
-    }
+    private void PrevMonth() => SelectedMonth = SelectedMonth.AddMonths(-1);
 
     [RelayCommand]
-    private void NextMonth()
-    {
-        if (Month == 12) { Year++; Month = 1; }
-        else Month++;
-    }
+    private void NextMonth() => SelectedMonth = SelectedMonth.AddMonths(1);
 
     [RelayCommand]
     private void SetFilterType(string type) => FilterType = type;
@@ -224,10 +223,11 @@ public partial class TransactionsViewModel : ObservableObject
         var count  = _db.BulkInsertTransactions(dbRows);
         ShowCsvDialog = false;
 
-        // インポートした最初のデータの年月に移動
+        // インポートした最初のデータの年月に移動（SelectedMonth を変えると Load が1回だけ走る）
         if (rows.Count > 0 && DateTime.TryParse(rows[0].date, out var dt))
-        { Year = dt.Year; Month = dt.Month; }
-        else Load();
+            SelectedMonth = new DateTime(dt.Year, dt.Month, 1);
+        else
+            Load();
 
         System.Windows.MessageBox.Show(
             $"{count} 件をインポートしました。カテゴリは「未分類」として登録されています。",

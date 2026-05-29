@@ -14,16 +14,22 @@ public static class CsvParser
         return (allRows[0], allRows.Skip(1).ToList());
     }
 
-    // BOM検出 → UTF-8 → Shift-JIS の順でエンコーディングを解決
+    // BOM検出 → UTF-8（厳格） → Shift-JIS の順でエンコーディングを解決
+    // RegisterProvider は App 起動時に1回だけ呼ばれる前提
     private static string ReadFile(string path)
     {
         var bytes = File.ReadAllBytes(path);
         if (bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF)
             return Encoding.UTF8.GetString(bytes, 3, bytes.Length - 3);
-        var utf8 = Encoding.UTF8.GetString(bytes);
-        if (!utf8.Contains('�')) return utf8;
-        Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
-        return Encoding.GetEncoding("shift_jis").GetString(bytes);
+        try
+        {
+            return new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true)
+                .GetString(bytes);
+        }
+        catch (ArgumentException)
+        {
+            return Encoding.GetEncoding("shift_jis").GetString(bytes);
+        }
     }
 
     // RFC 4180 準拠のCSVパーサー（クォートフィールド対応）
