@@ -10,17 +10,15 @@ using System.Collections.ObjectModel;
 
 namespace KakeiboApp.ViewModels;
 
-public class MonthlyRow
-{
-    public string Label   { get; set; } = "";
-    public int    Income  { get; set; }
-    public int    Expense { get; set; }
-    public int    Balance => Income - Expense;
-    public bool   HasData => Income > 0 || Expense > 0;
+public class MonthlyRow {
+    public string Label { get; set; } = "";
+    public int Income { get; set; }
+    public int Expense { get; set; }
+    public int Balance => Income - Expense;
+    public bool HasData => Income > 0 || Expense > 0;
 }
 
-public partial class ReportViewModel : ObservableObject
-{
+public partial class ReportViewModel : ObservableObject {
     private readonly DatabaseService _db;
 
     [ObservableProperty] private int _year = DateTime.Now.Year;
@@ -30,41 +28,38 @@ public partial class ReportViewModel : ObservableObject
     [ObservableProperty] private int _totalBalance;
 
     [ObservableProperty] private ISeries[] _lineSeries = [];
-    [ObservableProperty] private Axis[]    _lineXAxes  = [];
-    [ObservableProperty] private ISeries[] _barSeries  = [];
-    [ObservableProperty] private Axis[]    _barXAxes   = [];
+    [ObservableProperty] private Axis[] _lineXAxes = [];
+    [ObservableProperty] private ISeries[] _barSeries = [];
+    [ObservableProperty] private Axis[] _barXAxes = [];
 
     [ObservableProperty] private ObservableCollection<MonthlyRow> _monthlyRows = [];
 
     private static readonly string[] MonthLabels =
-        ["1月","2月","3月","4月","5月","6月","7月","8月","9月","10月","11月","12月"];
+        ["1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"];
 
     public ReportViewModel(DatabaseService db) => _db = db;
 
-    public void Load()
-    {
+    public void Load() {
         var summary = _db.GetAnnualSummary(Year);
 
-        TotalIncome  = summary.Sum(s => s.Income);
+        TotalIncome = summary.Sum(s => s.Income);
         TotalExpense = summary.Sum(s => s.Expense);
         TotalBalance = TotalIncome - TotalExpense;
 
-        var incomes  = new double[12];
+        var incomes = new double[12];
         var expenses = new double[12];
         var balances = new double[12];
-        var rows     = new MonthlyRow[12];
+        var rows = new MonthlyRow[12];
 
-        for (var i = 0; i < 12; i++)
-        {
-            var ym  = $"{Year}-{(i + 1):D2}";
+        for (var i = 0; i < 12; i++) {
+            var ym = $"{Year}-{(i + 1):D2}";
             var row = summary.FirstOrDefault(s => s.YearMonth == ym);
-            incomes[i]  = row?.Income  ?? 0;
+            incomes[i] = row?.Income ?? 0;
             expenses[i] = row?.Expense ?? 0;
             balances[i] = (row?.Income ?? 0) - (row?.Expense ?? 0);
-            rows[i] = new MonthlyRow
-            {
-                Label   = MonthLabels[i],
-                Income  = row?.Income  ?? 0,
+            rows[i] = new MonthlyRow {
+                Label = MonthLabels[i],
+                Income = row?.Income ?? 0,
                 Expense = row?.Expense ?? 0,
             };
         }
@@ -72,8 +67,8 @@ public partial class ReportViewModel : ObservableObject
         MonthlyRows = new ObservableCollection<MonthlyRow>(rows);
 
         var greenPaint = new SolidColorPaint(SKColor.Parse("#22C55E"));
-        var redPaint   = new SolidColorPaint(SKColor.Parse("#EF4444"));
-        var bluePaint  = new SolidColorPaint(SKColor.Parse("#3B82F6"));
+        var redPaint = new SolidColorPaint(SKColor.Parse("#EF4444"));
+        var bluePaint = new SolidColorPaint(SKColor.Parse("#3B82F6"));
 
         LineSeries = [
             new LineSeries<double> { Name = "収入", Values = incomes,  Stroke = greenPaint, GeometryStroke = greenPaint, Fill = null },
@@ -86,8 +81,12 @@ public partial class ReportViewModel : ObservableObject
             new ColumnSeries<double> { Name = "支出", Values = expenses, Fill = redPaint   },
         ];
 
-        LineXAxes = [new Axis { Labels = MonthLabels, TextSize = 11 }];
-        BarXAxes  = [new Axis { Labels = MonthLabels, TextSize = 11 }];
+        var axisPaint = new SolidColorPaint(SKColor.Parse(
+            ThemeService.IsDarkMode ? "#94A3B8" : "#334155"
+        ));
+
+        LineXAxes = [new Axis { Labels = MonthLabels, TextSize = 11, LabelsPaint = axisPaint }];
+        BarXAxes = [new Axis { Labels = MonthLabels, TextSize = 11, LabelsPaint = axisPaint }];
     }
 
     partial void OnYearChanged(int value) => Load();

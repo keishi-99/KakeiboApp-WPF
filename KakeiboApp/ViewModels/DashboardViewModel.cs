@@ -10,8 +10,7 @@ using System.Collections.ObjectModel;
 
 namespace KakeiboApp.ViewModels;
 
-public partial class DashboardViewModel : ObservableObject
-{
+public partial class DashboardViewModel : ObservableObject {
     private readonly DatabaseService _db;
 
     [ObservableProperty] private int _currentIncome;
@@ -31,35 +30,34 @@ public partial class DashboardViewModel : ObservableObject
 
     public DashboardViewModel(DatabaseService db) => _db = db;
 
-    public void Load()
-    {
-        var now   = DateTime.Now;
-        var year  = now.Year;
+    public void Load() {
+        var now = DateTime.Now;
+        var year = now.Year;
         var month = now.Month;
 
         _db.ApplyRecurring(year, month);
 
-        var monthly  = _db.GetMonthlySummary(6);
+        var monthly = _db.GetMonthlySummary(6);
         var category = _db.GetCategorySummary(year, month);
-        var budgets  = _db.GetBudgets(year, month);
-        var recent   = _db.GetRecentTransactions(10);
+        var budgets = _db.GetBudgets(year, month);
+        var recent = _db.GetRecentTransactions(10);
 
         var ym = $"{year}-{month:D2}";
         var cur = monthly.FirstOrDefault(m => m.YearMonth == ym);
-        CurrentIncome  = cur?.Income  ?? 0;
+        CurrentIncome = cur?.Income ?? 0;
         CurrentExpense = cur?.Expense ?? 0;
-        Balance        = CurrentIncome - CurrentExpense;
+        Balance = CurrentIncome - CurrentExpense;
 
         var overall = budgets.FirstOrDefault(b => b.CategoryId == null);
-        HasBudget    = overall != null;
+        HasBudget = overall != null;
         BudgetAmount = overall?.Amount ?? 0;
-        BudgetRatio  = HasBudget && BudgetAmount > 0
+        BudgetRatio = HasBudget && BudgetAmount > 0
             ? Math.Min(100, CurrentExpense * 100.0 / BudgetAmount)
             : 0;
 
         // 棒グラフ
-        var labels   = monthly.Select(m => m.YearMonth.Replace("-", "/")).ToArray();
-        var incomes  = monthly.Select(m => (double)m.Income).ToArray();
+        var labels = monthly.Select(m => m.YearMonth.Replace("-", "/")).ToArray();
+        var incomes = monthly.Select(m => (double)m.Income).ToArray();
         var expenses = monthly.Select(m => (double)m.Expense).ToArray();
 
         BarSeries = [
@@ -76,14 +74,17 @@ public partial class DashboardViewModel : ObservableObject
                 Fill   = new SolidColorPaint(SKColor.Parse("#EF4444")),
             },
         ];
-        BarXAxes = [new Axis { Labels = labels, TextSize = 11 }];
+        var axisPaint = new SolidColorPaint(SKColor.Parse(
+            ThemeService.IsDarkMode ? "#94A3B8" : "#334155"
+        ));
+
+        BarXAxes = [new Axis { Labels = labels, TextSize = 11, LabelsPaint = axisPaint }];
 
         // 円グラフ
-        PieSeries = category.Select(c => (ISeries)new PieSeries<ObservableValue>
-        {
-            Name   = c.Name,
+        PieSeries = category.Select(c => (ISeries)new PieSeries<ObservableValue> {
+            Name = c.Name,
             Values = [new ObservableValue(c.Total)],
-            Fill   = new SolidColorPaint(SKColor.Parse(c.Color)),
+            Fill = new SolidColorPaint(SKColor.Parse(c.Color)),
         }).ToArray();
 
         RecentTransactions = new ObservableCollection<Transaction>(recent);
