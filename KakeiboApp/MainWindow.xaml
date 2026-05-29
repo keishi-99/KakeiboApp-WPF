@@ -14,10 +14,9 @@
     </Window.DataContext>
 
     <Window.Resources>
-        <!-- ナビゲーションボタンスタイル -->
         <Style x:Key="NavButtonStyle" TargetType="Button" BasedOn="{StaticResource MaterialDesignFlatButton}">
             <Setter Property="HorizontalContentAlignment" Value="Left" />
-            <Setter Property="Foreground" Value="#94A3B8" />
+            <Setter Property="Foreground" Value="{DynamicResource AppNavFg}" />
             <Setter Property="Width" Value="184" />
             <Setter Property="Height" Value="40" />
             <Setter Property="Margin" Value="0,2" />
@@ -55,10 +54,45 @@
         </Grid.ColumnDefinitions>
 
         <!-- サイドバー -->
-        <Border Grid.Column="0" Background="#1E293B">
+        <Border Grid.Column="0" Background="{DynamicResource AppSidebarBg}">
             <DockPanel>
-                <Border DockPanel.Dock="Top" Padding="20,16" BorderBrush="#334155" BorderThickness="0,0,0,1">
+                <Border DockPanel.Dock="Top" Padding="20,16"
+                        BorderBrush="{DynamicResource AppSidebarDivider}" BorderThickness="0,0,0,1">
                     <TextBlock Text="家計簿" FontSize="18" FontWeight="Bold" Foreground="White" />
+                </Border>
+
+                <!-- テーマ切り替えボタン（下部） -->
+                <Border DockPanel.Dock="Bottom" Padding="8,8"
+                        BorderBrush="{DynamicResource AppSidebarDivider}" BorderThickness="0,1,0,0">
+                    <Button Style="{StaticResource NavButtonStyle}"
+                            Command="{Binding ToggleThemeCommand}">
+                        <StackPanel Orientation="Horizontal">
+                            <materialDesign:PackIcon Width="18" Height="18" Margin="0,0,10,0">
+                                <materialDesign:PackIcon.Style>
+                                    <Style TargetType="materialDesign:PackIcon">
+                                        <Setter Property="Kind" Value="WeatherSunny" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsDarkMode}" Value="True">
+                                                <Setter Property="Kind" Value="WeatherNight" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </materialDesign:PackIcon.Style>
+                            </materialDesign:PackIcon>
+                            <TextBlock>
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Text" Value="ダークモード" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsDarkMode}" Value="True">
+                                                <Setter Property="Text" Value="ライトモード" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </StackPanel>
+                    </Button>
                 </Border>
 
                 <StackPanel Margin="8,8,8,0">
@@ -116,7 +150,7 @@
         </Border>
 
         <!-- メインコンテンツ -->
-        <Border Grid.Column="1" Background="#F8FAFC">
+        <Border Grid.Column="1" Background="{DynamicResource AppPageBg}">
             <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <ContentControl Content="{Binding CurrentViewModel}" />
             </ScrollViewer>

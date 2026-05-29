@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using KakeiboApp.Services;
+using System.Windows;
 
 namespace KakeiboApp.ViewModels;
 
@@ -10,6 +11,7 @@ public partial class MainViewModel : ObservableObject
 
     [ObservableProperty] private ObservableObject? _currentViewModel;
     [ObservableProperty] private string _selectedMenu = "dashboard";
+    [ObservableProperty] private bool _isDarkMode;
 
     public DashboardViewModel        Dashboard        { get; }
     public TransactionsViewModel     Transactions     { get; }
@@ -30,7 +32,15 @@ public partial class MainViewModel : ObservableObject
         Report           = new ReportViewModel(_db);
         CategoryAnalysis = new CategoryAnalysisViewModel(_db);
 
+        IsDarkMode = ThemeService.IsDarkMode;
         NavigateTo("dashboard");
+    }
+
+    [RelayCommand]
+    private void ToggleTheme()
+    {
+        ThemeService.Toggle();
+        IsDarkMode = ThemeService.IsDarkMode;
     }
 
     [RelayCommand]

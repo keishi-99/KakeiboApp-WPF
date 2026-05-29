@@ -16,9 +16,9 @@
             <Button Style="{StaticResource MaterialDesignIconButton}" Command="{Binding PrevMonthCommand}">
                 <materialDesign:PackIcon Kind="ChevronLeft" />
             </Button>
-            <TextBlock VerticalAlignment="Center" FontSize="20" FontWeight="Bold" Foreground="#1E293B"
+            <TextBlock VerticalAlignment="Center" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource AppPrimaryFg}"
                        Text="{Binding Year, StringFormat={}{0}年}" />
-            <TextBlock VerticalAlignment="Center" FontSize="20" FontWeight="Bold" Foreground="#1E293B"
+            <TextBlock VerticalAlignment="Center" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource AppPrimaryFg}"
                        Text="{Binding Month, StringFormat={}{0}月 予算}" />
             <Button Style="{StaticResource MaterialDesignIconButton}" Command="{Binding NextMonthCommand}">
                 <materialDesign:PackIcon Kind="ChevronRight" />
@@ -28,7 +28,7 @@
         <!-- 月間合計予算 -->
         <materialDesign:Card Margin="0,0,0,16" Padding="16">
             <StackPanel>
-                <TextBlock Text="月間合計予算" FontSize="13" FontWeight="SemiBold" Foreground="#334155" Margin="0,0,0,12" />
+                <TextBlock Text="月間合計予算" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource AppSubtitleFg}" Margin="0,0,0,12" />
                 <Grid Margin="0,0,0,8">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
@@ -39,7 +39,7 @@
                              materialDesign:HintAssist.Hint="例: 200000"
                              Text="{Binding OverallInput, UpdateSourceTrigger=PropertyChanged}"
                              Style="{StaticResource MaterialDesignOutlinedTextBox}" />
-                    <TextBlock Grid.Column="1" Text="円" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="#64748B" />
+                    <TextBlock Grid.Column="1" Text="円" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{DynamicResource AppSecondaryFg}" />
                     <Button Grid.Column="2" Style="{StaticResource MaterialDesignRaisedButton}"
                             Command="{Binding SaveOverallCommand}">
                         <StackPanel Orientation="Horizontal">
@@ -52,9 +52,9 @@
                 <!-- 達成率バー -->
                 <StackPanel Visibility="{Binding HasOverallBudget, Converter={StaticResource BoolToVis}}">
                     <Grid Margin="0,0,0,4">
-                        <TextBlock HorizontalAlignment="Left" FontSize="12" Foreground="#64748B"
+                        <TextBlock HorizontalAlignment="Left" FontSize="12" Foreground="{DynamicResource AppSecondaryFg}"
                                    Text="{Binding TotalExpense, StringFormat=実績: ¥{0:#,0}}" />
-                        <TextBlock HorizontalAlignment="Right" FontSize="12" Foreground="#64748B"
+                        <TextBlock HorizontalAlignment="Right" FontSize="12" Foreground="{DynamicResource AppSecondaryFg}"
                                    Text="{Binding OverallBudgetAmount, StringFormat=予算: ¥{0:#,0}}" />
                     </Grid>
                     <ProgressBar Value="{Binding OverallRatio, Mode=OneWay}" Maximum="1" Height="10"
@@ -66,26 +66,26 @@
         <!-- カテゴリ別予算 -->
         <materialDesign:Card Padding="0">
             <StackPanel>
-                <Border Padding="16,12" BorderBrush="#F1F5F9" BorderThickness="0,0,0,1">
-                    <TextBlock Text="カテゴリ別予算" FontSize="13" FontWeight="SemiBold" Foreground="#334155" />
+                <Border Padding="16,12" BorderBrush="{DynamicResource AppDivider}" BorderThickness="0,0,0,1">
+                    <TextBlock Text="カテゴリ別予算" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource AppSubtitleFg}" />
                 </Border>
                 <ItemsControl ItemsSource="{Binding CategoryItems}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <Border BorderBrush="#F1F5F9" BorderThickness="0,0,0,1" Padding="16,12">
+                            <Border BorderBrush="{DynamicResource AppDivider}" BorderThickness="0,0,0,1" Padding="16,12">
                                 <StackPanel>
                                     <Grid Margin="0,0,0,4">
                                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
                                             <Ellipse Width="10" Height="10" Margin="0,0,8,0"
                                                      Fill="{Binding Category.Color, Converter={StaticResource ColorToBrush}}" />
-                                            <TextBlock Text="{Binding Category.Name}" FontSize="13" FontWeight="Medium" Foreground="#334155" />
+                                            <TextBlock Text="{Binding Category.Name}" FontSize="13" FontWeight="Medium" Foreground="{DynamicResource AppSubtitleFg}" />
                                         </StackPanel>
                                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                                             <TextBox Width="100" Margin="0,0,4,0" TextAlignment="Right"
                                                      materialDesign:HintAssist.Hint="0"
                                                      Text="{Binding InputText, UpdateSourceTrigger=PropertyChanged}"
                                                      Style="{StaticResource MaterialDesignOutlinedTextBox}" />
-                                            <TextBlock Text="円" VerticalAlignment="Center" Margin="0,0,4,0" FontSize="12" Foreground="#64748B" />
+                                            <TextBlock Text="円" VerticalAlignment="Center" Margin="0,0,4,0" FontSize="12" Foreground="{DynamicResource AppSecondaryFg}" />
                                             <Button Style="{StaticResource MaterialDesignIconButton}" Width="32" Height="32"
                                                     Command="{Binding DataContext.SaveCategoryBudgetCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                                     CommandParameter="{Binding}">
@@ -97,9 +97,9 @@
                                         <ProgressBar Value="{Binding Ratio, Mode=OneWay}" Maximum="1" Height="6"
                                                      Style="{StaticResource MaterialDesignLinearProgressBar}" />
                                         <Grid Margin="0,2,0,0">
-                                            <TextBlock HorizontalAlignment="Left" FontSize="11" Foreground="#94A3B8"
+                                            <TextBlock HorizontalAlignment="Left" FontSize="11" Foreground="{DynamicResource AppMutedFg}"
                                                        Text="{Binding Actual, Converter={StaticResource Currency}}" />
-                                            <TextBlock HorizontalAlignment="Right" FontSize="11" Foreground="#94A3B8"
+                                            <TextBlock HorizontalAlignment="Right" FontSize="11" Foreground="{DynamicResource AppMutedFg}"
                                                        Text="{Binding Ratio, StringFormat={}{0:P0}}" />
                                         </Grid>
                                     </StackPanel>
