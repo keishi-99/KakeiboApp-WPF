@@ -15,7 +15,7 @@
             <Button Style="{StaticResource MaterialDesignIconButton}" Command="{Binding PrevYearCommand}">
                 <materialDesign:PackIcon Kind="ChevronLeft" />
             </Button>
-            <TextBlock VerticalAlignment="Center" FontSize="20" FontWeight="Bold" Foreground="#1E293B"
+            <TextBlock VerticalAlignment="Center" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource AppPrimaryFg}"
                        Text="{Binding Year, StringFormat={}{0}年 年間レポート}" />
             <Button Style="{StaticResource MaterialDesignIconButton}" Command="{Binding NextYearCommand}">
                 <materialDesign:PackIcon Kind="ChevronRight" />
@@ -26,21 +26,21 @@
         <UniformGrid Columns="3" Margin="0,0,0,16">
             <materialDesign:Card Margin="0,0,8,0" Padding="16">
                 <StackPanel>
-                    <TextBlock Text="年間収入合計" FontSize="12" Foreground="#64748B" />
+                    <TextBlock Text="年間収入合計" FontSize="12" Foreground="{DynamicResource AppSecondaryFg}" />
                     <TextBlock Text="{Binding TotalIncome, Converter={StaticResource Currency}}"
                                FontSize="20" FontWeight="Bold" Foreground="#22C55E" />
                 </StackPanel>
             </materialDesign:Card>
             <materialDesign:Card Margin="4,0,4,0" Padding="16">
                 <StackPanel>
-                    <TextBlock Text="年間支出合計" FontSize="12" Foreground="#64748B" />
+                    <TextBlock Text="年間支出合計" FontSize="12" Foreground="{DynamicResource AppSecondaryFg}" />
                     <TextBlock Text="{Binding TotalExpense, Converter={StaticResource Currency}}"
                                FontSize="20" FontWeight="Bold" Foreground="#EF4444" />
                 </StackPanel>
             </materialDesign:Card>
             <materialDesign:Card Margin="8,0,0,0" Padding="16">
                 <StackPanel>
-                    <TextBlock Text="年間収支" FontSize="12" Foreground="#64748B" />
+                    <TextBlock Text="年間収支" FontSize="12" Foreground="{DynamicResource AppSecondaryFg}" />
                     <TextBlock Text="{Binding TotalBalance, Converter={StaticResource Currency}}"
                                FontSize="20" FontWeight="Bold" Foreground="#3B82F6" />
                 </StackPanel>
@@ -50,7 +50,7 @@
         <!-- 月次推移折れ線グラフ -->
         <materialDesign:Card Margin="0,0,0,16" Padding="16">
             <StackPanel>
-                <TextBlock Text="月次推移" FontSize="13" Foreground="#64748B" Margin="0,0,0,8" />
+                <TextBlock Text="月次推移" FontSize="13" Foreground="{DynamicResource AppSecondaryFg}" Margin="0,0,0,8" />
                 <lvc:CartesianChart Series="{Binding LineSeries}" XAxes="{Binding LineXAxes}" Height="240" />
             </StackPanel>
         </materialDesign:Card>
@@ -58,7 +58,7 @@
         <!-- 棒グラフ -->
         <materialDesign:Card Margin="0,0,0,16" Padding="16">
             <StackPanel>
-                <TextBlock Text="月次収支比較" FontSize="13" Foreground="#64748B" Margin="0,0,0,8" />
+                <TextBlock Text="月次収支比較" FontSize="13" Foreground="{DynamicResource AppSecondaryFg}" Margin="0,0,0,8" />
                 <lvc:CartesianChart Series="{Binding BarSeries}" XAxes="{Binding BarXAxes}" Height="200" />
             </StackPanel>
         </materialDesign:Card>
@@ -66,8 +66,8 @@
         <!-- 月次内訳テーブル -->
         <materialDesign:Card Margin="0,0,0,16" Padding="0">
             <StackPanel>
-                <Border Padding="16,12" BorderBrush="#F1F5F9" BorderThickness="0,0,0,1">
-                    <TextBlock Text="月次内訳" FontSize="13" FontWeight="SemiBold" Foreground="#334155" />
+                <Border Padding="16,12" BorderBrush="{DynamicResource AppDivider}" BorderThickness="0,0,0,1">
+                    <TextBlock Text="月次内訳" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource AppSubtitleFg}" />
                 </Border>
                 <DataGrid ItemsSource="{Binding MonthlyRows}" AutoGenerateColumns="False"
                           IsReadOnly="True" CanUserSortColumns="False"
@@ -115,7 +115,5 @@
                 </DataGrid>
             </StackPanel>
         </materialDesign:Card>
-
-
     </StackPanel>
 </UserControl>

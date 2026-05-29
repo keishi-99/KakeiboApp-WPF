@@ -1,0 +1,36 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- テキスト -->
+    <SolidColorBrush x:Key="AppPrimaryFg"   Color="#F1F5F9" />
+    <SolidColorBrush x:Key="AppSubtitleFg"  Color="#CBD5E1" />
+    <SolidColorBrush x:Key="AppSecondaryFg" Color="#94A3B8" />
+    <SolidColorBrush x:Key="AppMutedFg"     Color="#64748B" />
+
+    <!-- レイアウト -->
+    <SolidColorBrush x:Key="AppPageBg"  Color="#0F172A" />
+    <SolidColorBrush x:Key="AppDivider" Color="#334155" />
+
+    <!-- サイドバー -->
+    <SolidColorBrush x:Key="AppSidebarBg"      Color="#0F172A" />
+    <SolidColorBrush x:Key="AppSidebarDivider" Color="#1E293B" />
+
+    <!-- カテゴリタブ -->
+    <SolidColorBrush x:Key="AppTabBg"         Color="#334155" />
+    <SolidColorBrush x:Key="AppTabActiveBg"   Color="#475569" />
+    <SolidColorBrush x:Key="AppTabActiveFg"   Color="#F1F5F9" />
+    <SolidColorBrush x:Key="AppTabInactiveFg" Color="#94A3B8" />
+
+    <!-- フォームトグルボタン（支出/収入の非選択状態） -->
+    <SolidColorBrush x:Key="AppToggleInactiveBg" Color="#334155" />
+    <SolidColorBrush x:Key="AppToggleInactiveFg" Color="#94A3B8" />
+
+    <!-- デフォルトタグバッジ -->
+    <SolidColorBrush x:Key="AppTagBg" Color="#334155" />
+
+    <!-- 情報バナー（固定費の説明欄） -->
+    <SolidColorBrush x:Key="AppInfoBg" Color="#1E3A5F" />
+    <SolidColorBrush x:Key="AppInfoFg" Color="#93C5FD" />
+
+    <!-- ナビゲーションボタン -->
+    <SolidColorBrush x:Key="AppNavFg" Color="#94A3B8" />
+</ResourceDictionary>

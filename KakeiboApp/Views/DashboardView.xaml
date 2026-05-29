@@ -17,7 +17,7 @@
     <StackPanel Margin="24" MaxWidth="900">
         <!-- タイトル -->
         <TextBlock Text="{Binding Source={x:Static sys:DateTime.Now}, StringFormat={}{0:yyyy年M月の家計}}"
-                   FontSize="20" FontWeight="Bold" Foreground="#1E293B" Margin="0,0,0,16"
+                   FontSize="20" FontWeight="Bold" Foreground="{DynamicResource AppPrimaryFg}" Margin="0,0,0,16"
                    xmlns:sys="clr-namespace:System;assembly=mscorlib" />
 
         <!-- サマリーカード -->
@@ -28,7 +28,7 @@
                         <materialDesign:PackIcon Kind="TrendingUp" Foreground="#22C55E" Width="18" Height="18" VerticalAlignment="Center" />
                         <TextBlock Text="収入" FontSize="13" Foreground="#22C55E" Margin="6,0,0,0" VerticalAlignment="Center" />
                     </StackPanel>
-                    <TextBlock FontSize="22" FontWeight="Bold" Foreground="#1E293B"
+                    <TextBlock FontSize="22" FontWeight="Bold" Foreground="{DynamicResource AppPrimaryFg}"
                                Text="{Binding CurrentIncome, Converter={StaticResource Currency}}" />
                 </StackPanel>
             </materialDesign:Card>
@@ -38,7 +38,7 @@
                         <materialDesign:PackIcon Kind="TrendingDown" Foreground="#EF4444" Width="18" Height="18" VerticalAlignment="Center" />
                         <TextBlock Text="支出" FontSize="13" Foreground="#EF4444" Margin="6,0,0,0" VerticalAlignment="Center" />
                     </StackPanel>
-                    <TextBlock FontSize="22" FontWeight="Bold" Foreground="#1E293B"
+                    <TextBlock FontSize="22" FontWeight="Bold" Foreground="{DynamicResource AppPrimaryFg}"
                                Text="{Binding CurrentExpense, Converter={StaticResource Currency}}" />
                 </StackPanel>
             </materialDesign:Card>
@@ -48,19 +48,8 @@
                         <materialDesign:PackIcon Kind="Wallet" Foreground="#3B82F6" Width="18" Height="18" VerticalAlignment="Center" />
                         <TextBlock Text="収支" FontSize="13" Foreground="#3B82F6" Margin="6,0,0,0" VerticalAlignment="Center" />
                     </StackPanel>
-                    <TextBlock FontSize="22" FontWeight="Bold"
-                               Text="{Binding Balance, Converter={StaticResource Currency}}">
-                        <TextBlock.Style>
-                            <Style TargetType="TextBlock">
-                                <Setter Property="Foreground" Value="#3B82F6" />
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding Balance}" Value="0">
-                                        <Setter Property="Foreground" Value="#3B82F6" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </TextBlock.Style>
-                    </TextBlock>
+                    <TextBlock FontSize="22" FontWeight="Bold" Foreground="#3B82F6"
+                               Text="{Binding Balance, Converter={StaticResource Currency}}" />
                 </StackPanel>
             </materialDesign:Card>
         </UniformGrid>
@@ -70,16 +59,16 @@
                              Visibility="{Binding HasBudget, Converter={StaticResource BoolToVis}}">
             <StackPanel>
                 <Grid Margin="0,0,0,8">
-                    <TextBlock Text="月間予算達成率" FontSize="13" Foreground="#64748B" HorizontalAlignment="Left" />
+                    <TextBlock Text="月間予算達成率" FontSize="13" Foreground="{DynamicResource AppSecondaryFg}" HorizontalAlignment="Left" />
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                        <TextBlock Text="{Binding CurrentExpense, Converter={StaticResource Currency}}" FontSize="12" Foreground="#64748B" />
-                        <TextBlock Text=" / " FontSize="12" Foreground="#64748B" />
-                        <TextBlock Text="{Binding BudgetAmount, Converter={StaticResource Currency}}" FontSize="12" Foreground="#64748B" />
+                        <TextBlock Text="{Binding CurrentExpense, Converter={StaticResource Currency}}" FontSize="12" Foreground="{DynamicResource AppSecondaryFg}" />
+                        <TextBlock Text=" / " FontSize="12" Foreground="{DynamicResource AppSecondaryFg}" />
+                        <TextBlock Text="{Binding BudgetAmount, Converter={StaticResource Currency}}" FontSize="12" Foreground="{DynamicResource AppSecondaryFg}" />
                     </StackPanel>
                 </Grid>
                 <ProgressBar Value="{Binding BudgetRatio}" Maximum="100" Height="10"
                              Style="{StaticResource MaterialDesignLinearProgressBar}" />
-                <TextBlock HorizontalAlignment="Right" FontSize="11" Foreground="#94A3B8" Margin="0,4,0,0"
+                <TextBlock HorizontalAlignment="Right" FontSize="11" Foreground="{DynamicResource AppMutedFg}" Margin="0,4,0,0"
                            Text="{Binding BudgetRatio, StringFormat={}{0:F1}%}" />
             </StackPanel>
         </materialDesign:Card>
@@ -93,14 +82,14 @@
 
             <materialDesign:Card Grid.Column="0" Margin="0,0,8,0" Padding="16">
                 <StackPanel>
-                    <TextBlock Text="月次収支（直近6ヶ月）" FontSize="13" Foreground="#64748B" Margin="0,0,0,8" />
+                    <TextBlock Text="月次収支（直近6ヶ月）" FontSize="13" Foreground="{DynamicResource AppSecondaryFg}" Margin="0,0,0,8" />
                     <lvc:CartesianChart Series="{Binding BarSeries}" XAxes="{Binding BarXAxes}" Height="200" />
                 </StackPanel>
             </materialDesign:Card>
 
             <materialDesign:Card Grid.Column="1" Margin="8,0,0,0" Padding="16">
                 <StackPanel>
-                    <TextBlock Text="支出内訳" FontSize="13" Foreground="#64748B" Margin="0,0,0,8" />
+                    <TextBlock Text="支出内訳" FontSize="13" Foreground="{DynamicResource AppSecondaryFg}" Margin="0,0,0,8" />
                     <lvc:PieChart Series="{Binding PieSeries}" Height="200" />
                 </StackPanel>
             </materialDesign:Card>
@@ -109,11 +98,11 @@
         <!-- 最近の取引 -->
         <materialDesign:Card Padding="16">
             <StackPanel>
-                <TextBlock Text="最近の取引" FontSize="13" Foreground="#64748B" Margin="0,0,0,8" />
+                <TextBlock Text="最近の取引" FontSize="13" Foreground="{DynamicResource AppSecondaryFg}" Margin="0,0,0,8" />
                 <ItemsControl ItemsSource="{Binding RecentTransactions}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <Border BorderBrush="#F1F5F9" BorderThickness="0,0,0,1" Padding="0,8">
+                            <Border BorderBrush="{DynamicResource AppDivider}" BorderThickness="0,0,0,1" Padding="0,8">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto" />
@@ -126,10 +115,10 @@
 
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                         <StackPanel Orientation="Horizontal">
-                                            <TextBlock Text="{Binding CategoryName}" FontSize="13" Foreground="#334155" />
-                                            <TextBlock Text="{Binding Memo}" FontSize="12" Foreground="#94A3B8" Margin="8,0,0,0" />
+                                            <TextBlock Text="{Binding CategoryName}" FontSize="13" Foreground="{DynamicResource AppSubtitleFg}" />
+                                            <TextBlock Text="{Binding Memo}" FontSize="12" Foreground="{DynamicResource AppMutedFg}" Margin="8,0,0,0" />
                                         </StackPanel>
-                                        <TextBlock Text="{Binding Date}" FontSize="11" Foreground="#94A3B8" />
+                                        <TextBlock Text="{Binding Date}" FontSize="11" Foreground="{DynamicResource AppMutedFg}" />
                                     </StackPanel>
 
                                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">

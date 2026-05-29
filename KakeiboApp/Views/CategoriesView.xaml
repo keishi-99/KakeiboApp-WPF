@@ -14,7 +14,7 @@
         <StackPanel Margin="24" MaxWidth="700">
             <!-- ヘッダー -->
             <Grid Margin="0,0,0,16">
-                <TextBlock Text="カテゴリ管理" FontSize="20" FontWeight="Bold" Foreground="#1E293B"
+                <TextBlock Text="カテゴリ管理" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource AppPrimaryFg}"
                            HorizontalAlignment="Left" VerticalAlignment="Center" />
                 <Button HorizontalAlignment="Right" Style="{StaticResource MaterialDesignRaisedButton}"
                         Command="{Binding OpenAddCommand}">
@@ -26,19 +26,19 @@
             </Grid>
 
             <!-- タブ -->
-            <Border Background="#F1F5F9" CornerRadius="8" Padding="4" HorizontalAlignment="Left" Margin="0,0,0,16">
+            <Border Background="{DynamicResource AppTabBg}" CornerRadius="8" Padding="4" HorizontalAlignment="Left" Margin="0,0,0,16">
                 <StackPanel Orientation="Horizontal">
                     <Button Content="支出" Command="{Binding SwitchTabCommand}" CommandParameter="expense">
                         <Button.Style>
                             <Style TargetType="Button" BasedOn="{StaticResource MaterialDesignFlatButton}">
                                 <Setter Property="Background" Value="Transparent" />
-                                <Setter Property="Foreground" Value="#64748B" />
+                                <Setter Property="Foreground" Value="{DynamicResource AppTabInactiveFg}" />
                                 <Setter Property="Height" Value="32" />
                                 <Setter Property="Padding" Value="16,0" />
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding ActiveTab}" Value="expense">
-                                        <Setter Property="Background" Value="White" />
-                                        <Setter Property="Foreground" Value="#1E293B" />
+                                        <Setter Property="Background" Value="{DynamicResource AppTabActiveBg}" />
+                                        <Setter Property="Foreground" Value="{DynamicResource AppTabActiveFg}" />
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
@@ -48,13 +48,13 @@
                         <Button.Style>
                             <Style TargetType="Button" BasedOn="{StaticResource MaterialDesignFlatButton}">
                                 <Setter Property="Background" Value="Transparent" />
-                                <Setter Property="Foreground" Value="#64748B" />
+                                <Setter Property="Foreground" Value="{DynamicResource AppTabInactiveFg}" />
                                 <Setter Property="Height" Value="32" />
                                 <Setter Property="Padding" Value="16,0" />
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding ActiveTab}" Value="income">
-                                        <Setter Property="Background" Value="White" />
-                                        <Setter Property="Foreground" Value="#1E293B" />
+                                        <Setter Property="Background" Value="{DynamicResource AppTabActiveBg}" />
+                                        <Setter Property="Foreground" Value="{DynamicResource AppTabActiveFg}" />
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
@@ -68,7 +68,7 @@
                 <ItemsControl ItemsSource="{Binding Displayed}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <Border BorderBrush="#F1F5F9" BorderThickness="0,0,0,1" Padding="16,12">
+                            <Border BorderBrush="{DynamicResource AppDivider}" BorderThickness="0,0,0,1" Padding="16,12">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto" />
@@ -80,12 +80,12 @@
                                     <Ellipse Grid.Column="0" Width="14" Height="14" Margin="0,0,12,0"
                                              Fill="{Binding Color, Converter={StaticResource ColorToBrush}}" />
 
-                                    <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="13" Foreground="#334155"
+                                    <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="13" Foreground="{DynamicResource AppSubtitleFg}"
                                                VerticalAlignment="Center" />
 
-                                    <Border Grid.Column="2" Background="#F1F5F9" CornerRadius="4" Padding="6,2" Margin="0,0,8,0"
+                                    <Border Grid.Column="2" Background="{DynamicResource AppTagBg}" CornerRadius="4" Padding="6,2" Margin="0,0,8,0"
                                             Visibility="{Binding IsDefault, Converter={StaticResource BoolToVis}}">
-                                        <TextBlock Text="デフォルト" FontSize="11" Foreground="#94A3B8" />
+                                        <TextBlock Text="デフォルト" FontSize="11" Foreground="{DynamicResource AppMutedFg}" />
                                     </Border>
 
                                     <StackPanel Grid.Column="3" Orientation="Horizontal">
@@ -133,7 +133,7 @@
               Background="#80000000">
             <materialDesign:Card Width="380" Padding="24" VerticalAlignment="Center" HorizontalAlignment="Center">
                 <StackPanel>
-                    <TextBlock FontSize="16" FontWeight="Bold" Foreground="#1E293B" Margin="0,0,0,20">
+                    <TextBlock FontSize="16" FontWeight="Bold" Foreground="{DynamicResource AppPrimaryFg}" Margin="0,0,0,20">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock">
                                 <Setter Property="Text" Value="カテゴリを追加" />
@@ -166,8 +166,8 @@
                                 Command="{Binding SetFormTypeCommand}" CommandParameter="expense">
                             <Button.Style>
                                 <Style TargetType="Button" BasedOn="{StaticResource MaterialDesignRaisedButton}">
-                                    <Setter Property="Background" Value="#F1F5F9" />
-                                    <Setter Property="Foreground" Value="#64748B" />
+                                    <Setter Property="Background" Value="{DynamicResource AppToggleInactiveBg}" />
+                                    <Setter Property="Foreground" Value="{DynamicResource AppToggleInactiveFg}" />
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding FormType}" Value="expense">
                                             <Setter Property="Background" Value="#EF4444" />
@@ -181,8 +181,8 @@
                                 Command="{Binding SetFormTypeCommand}" CommandParameter="income">
                             <Button.Style>
                                 <Style TargetType="Button" BasedOn="{StaticResource MaterialDesignRaisedButton}">
-                                    <Setter Property="Background" Value="#F1F5F9" />
-                                    <Setter Property="Foreground" Value="#64748B" />
+                                    <Setter Property="Background" Value="{DynamicResource AppToggleInactiveBg}" />
+                                    <Setter Property="Foreground" Value="{DynamicResource AppToggleInactiveFg}" />
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding FormType}" Value="income">
                                             <Setter Property="Background" Value="#22C55E" />
@@ -200,7 +200,7 @@
                              Margin="0,0,0,12" />
 
                     <!-- カラー選択 -->
-                    <TextBlock Text="色" FontSize="12" Foreground="#64748B" Margin="0,0,0,8" />
+                    <TextBlock Text="色" FontSize="12" Foreground="{DynamicResource AppSecondaryFg}" Margin="0,0,0,8" />
                     <ItemsControl ItemsSource="{x:Static vm:CategoriesViewModel.PresetColors}">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>

@@ -22,9 +22,9 @@
                             Command="{Binding PrevMonthCommand}">
                         <materialDesign:PackIcon Kind="ChevronLeft" />
                     </Button>
-                    <TextBlock VerticalAlignment="Center" FontSize="20" FontWeight="Bold" Foreground="#1E293B"
+                    <TextBlock VerticalAlignment="Center" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource AppPrimaryFg}"
                                Text="{Binding Year, StringFormat={}{0}年}" />
-                    <TextBlock VerticalAlignment="Center" FontSize="20" FontWeight="Bold" Foreground="#1E293B"
+                    <TextBlock VerticalAlignment="Center" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource AppPrimaryFg}"
                                Text="{Binding Month, StringFormat={}{0}月}" />
                     <Button Style="{StaticResource MaterialDesignIconButton}"
                             Command="{Binding NextMonthCommand}">
@@ -54,21 +54,21 @@
             <UniformGrid Columns="3" Margin="0,0,0,16">
                 <materialDesign:Card Margin="0,0,8,0" Padding="12">
                     <StackPanel HorizontalAlignment="Center">
-                        <TextBlock Text="収入" FontSize="12" Foreground="#64748B" HorizontalAlignment="Center" />
+                        <TextBlock Text="収入" FontSize="12" Foreground="{DynamicResource AppSecondaryFg}" HorizontalAlignment="Center" />
                         <TextBlock Text="{Binding TotalIncome, Converter={StaticResource Currency}}"
                                    FontSize="18" FontWeight="Bold" Foreground="#22C55E" HorizontalAlignment="Center" />
                     </StackPanel>
                 </materialDesign:Card>
                 <materialDesign:Card Margin="4,0,4,0" Padding="12">
                     <StackPanel HorizontalAlignment="Center">
-                        <TextBlock Text="支出" FontSize="12" Foreground="#64748B" HorizontalAlignment="Center" />
+                        <TextBlock Text="支出" FontSize="12" Foreground="{DynamicResource AppSecondaryFg}" HorizontalAlignment="Center" />
                         <TextBlock Text="{Binding TotalExpense, Converter={StaticResource Currency}}"
                                    FontSize="18" FontWeight="Bold" Foreground="#EF4444" HorizontalAlignment="Center" />
                     </StackPanel>
                 </materialDesign:Card>
                 <materialDesign:Card Margin="8,0,0,0" Padding="12">
                     <StackPanel HorizontalAlignment="Center">
-                        <TextBlock Text="収支" FontSize="12" Foreground="#64748B" HorizontalAlignment="Center" />
+                        <TextBlock Text="収支" FontSize="12" Foreground="{DynamicResource AppSecondaryFg}" HorizontalAlignment="Center" />
                         <TextBlock Text="{Binding Balance, Converter={StaticResource Currency}}"
                                    FontSize="18" FontWeight="Bold" Foreground="#3B82F6" HorizontalAlignment="Center" />
                     </StackPanel>
@@ -193,7 +193,7 @@
               Background="#80000000">
             <materialDesign:Card Width="420" Padding="24" VerticalAlignment="Center" HorizontalAlignment="Center">
                 <StackPanel>
-                    <TextBlock FontSize="16" FontWeight="Bold" Foreground="#1E293B" Margin="0,0,0,20">
+                    <TextBlock FontSize="16" FontWeight="Bold" Foreground="{DynamicResource AppPrimaryFg}" Margin="0,0,0,20">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock">
                                 <Setter Property="Text" Value="取引を追加" />
@@ -216,8 +216,8 @@
                                 Command="{Binding SetTypeCommand}" CommandParameter="expense">
                             <Button.Style>
                                 <Style TargetType="Button" BasedOn="{StaticResource MaterialDesignRaisedButton}">
-                                    <Setter Property="Background" Value="#F1F5F9" />
-                                    <Setter Property="Foreground" Value="#64748B" />
+                                    <Setter Property="Background" Value="{DynamicResource AppToggleInactiveBg}" />
+                                    <Setter Property="Foreground" Value="{DynamicResource AppToggleInactiveFg}" />
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding FormType}" Value="expense">
                                             <Setter Property="Background" Value="#EF4444" />
@@ -231,8 +231,8 @@
                                 Command="{Binding SetTypeCommand}" CommandParameter="income">
                             <Button.Style>
                                 <Style TargetType="Button" BasedOn="{StaticResource MaterialDesignRaisedButton}">
-                                    <Setter Property="Background" Value="#F1F5F9" />
-                                    <Setter Property="Foreground" Value="#64748B" />
+                                    <Setter Property="Background" Value="{DynamicResource AppToggleInactiveBg}" />
+                                    <Setter Property="Foreground" Value="{DynamicResource AppToggleInactiveFg}" />
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding FormType}" Value="income">
                                             <Setter Property="Background" Value="#22C55E" />

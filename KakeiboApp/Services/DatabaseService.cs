@@ -6,6 +6,9 @@ namespace KakeiboApp.Services;
 
 public class DatabaseService
 {
+    private static DatabaseService? _instance;
+    public static DatabaseService Instance => _instance ??= new DatabaseService();
+
     private readonly string _connectionString;
 
     public DatabaseService()
@@ -24,6 +27,10 @@ public class DatabaseService
         conn.Open();
         using var cmd = conn.CreateCommand();
         cmd.CommandText = @"
+            CREATE TABLE IF NOT EXISTS settings (
+                key   TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            );
             CREATE TABLE IF NOT EXISTS categories (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 name TEXT NOT NULL,
@@ -579,6 +586,29 @@ public class DatabaseService
             ins.Parameters.AddWithValue("@rid", id);
             ins.ExecuteNonQuery();
         }
+    }
+
+    // ─── 設定 ─────────────────────────────────────────────────
+
+    public string? GetSetting(string key)
+    {
+        using var conn = CreateConnection();
+        conn.Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT value FROM settings WHERE key = @k";
+        cmd.Parameters.AddWithValue("@k", key);
+        return cmd.ExecuteScalar()?.ToString();
+    }
+
+    public void SetSetting(string key, string value)
+    {
+        using var conn = CreateConnection();
+        conn.Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "INSERT INTO settings (key, value) VALUES (@k, @v) ON CONFLICT(key) DO UPDATE SET value = @v";
+        cmd.Parameters.AddWithValue("@k", key);
+        cmd.Parameters.AddWithValue("@v", value);
+        cmd.ExecuteNonQuery();
     }
 
     // ─── 予算 ─────────────────────────────────────────────────
