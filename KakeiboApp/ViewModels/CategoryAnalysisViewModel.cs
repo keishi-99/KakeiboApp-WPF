@@ -2,6 +2,11 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using KakeiboApp.Models;
 using KakeiboApp.Services;
+using LiveChartsCore;
+using LiveChartsCore.Defaults;
+using LiveChartsCore.SkiaSharpView;
+using LiveChartsCore.SkiaSharpView.Painting;
+using SkiaSharp;
 using System.Collections.ObjectModel;
 
 namespace KakeiboApp.ViewModels;
@@ -26,6 +31,9 @@ public partial class CategoryAnalysisViewModel : ObservableObject
     [ObservableProperty] private ObservableCollection<CategoryBreakdownItem> _annualExpenses  = [];
     [ObservableProperty] private ObservableCollection<CategoryBreakdownItem> _annualIncomes   = [];
 
+    [ObservableProperty] private ISeries[] _expensePieSeries = [];
+    [ObservableProperty] private ISeries[] _incomePieSeries  = [];
+
     public int Year  => CurrentDate.Year;
     public int Month => CurrentDate.Month;
 
@@ -41,8 +49,10 @@ public partial class CategoryAnalysisViewModel : ObservableObject
     {
         var expenses = _db.GetCategorySummaryByType(Year, Month, "expense");
         var incomes  = _db.GetCategorySummaryByType(Year, Month, "income");
-        MonthlyExpenses = BuildBreakdown(expenses);
-        MonthlyIncomes  = BuildBreakdown(incomes);
+        MonthlyExpenses  = BuildBreakdown(expenses);
+        MonthlyIncomes   = BuildBreakdown(incomes);
+        ExpensePieSeries = BuildPieSeries(expenses);
+        IncomePieSeries  = BuildPieSeries(incomes);
     }
 
     private void LoadAnnual()
@@ -50,6 +60,14 @@ public partial class CategoryAnalysisViewModel : ObservableObject
         AnnualExpenses = BuildBreakdown(_db.GetAnnualCategorySummary(Year, "expense"));
         AnnualIncomes  = BuildBreakdown(_db.GetAnnualCategorySummary(Year, "income"));
     }
+
+    private static ISeries[] BuildPieSeries(List<CategorySummary> items) =>
+        items.Select(c => (ISeries)new PieSeries<ObservableValue>
+        {
+            Name   = c.Name,
+            Values = [new ObservableValue(c.Total)],
+            Fill   = new SolidColorPaint(SKColor.TryParse(c.Color, out var color) ? color : SKColors.Gray),
+        }).ToArray();
 
     private static ObservableCollection<CategoryBreakdownItem> BuildBreakdown(List<CategorySummary> items)
     {
