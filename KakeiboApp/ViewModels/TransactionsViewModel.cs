@@ -14,8 +14,10 @@ public partial class TransactionsViewModel : ObservableObject
     private readonly DatabaseService _db;
     private List<Transaction> _allTransactions = [];
 
-    [ObservableProperty] private int _year  = DateTime.Now.Year;
-    [ObservableProperty] private int _month = DateTime.Now.Month;
+    [ObservableProperty] private DateTime _selectedMonth = new(DateTime.Now.Year, DateTime.Now.Month, 1);
+
+    public int Year  => SelectedMonth.Year;
+    public int Month => SelectedMonth.Month;
 
     [ObservableProperty] private ObservableCollection<Transaction> _transactions = [];
     [ObservableProperty] private ObservableCollection<Category>    _filteredCategories = [];
@@ -28,6 +30,10 @@ public partial class TransactionsViewModel : ObservableObject
     // 検索・フィルタ
     [ObservableProperty] private string _searchText = "";
     [ObservableProperty] private string _filterType = "";
+
+    // CSVインポートダイアログ用
+    [ObservableProperty] private bool _showCsvDialog;
+    public CsvImportViewModel CsvImport { get; } = new();
 
     // ダイアログ用
     [ObservableProperty] private bool      _showDialog;
@@ -79,8 +85,13 @@ public partial class TransactionsViewModel : ObservableObject
     partial void OnSearchTextChanged(string value) => ApplyFilter();
     partial void OnFilterTypeChanged(string value) => ApplyFilter();
     partial void OnFormTypeChanged(string value) => UpdateFilteredCategories();
-    partial void OnYearChanged(int value)  => Load();
-    partial void OnMonthChanged(int value) => Load();
+
+    partial void OnSelectedMonthChanged(DateTime value)
+    {
+        OnPropertyChanged(nameof(Year));
+        OnPropertyChanged(nameof(Month));
+        Load();
+    }
 
     private void UpdateFilteredCategories()
     {
@@ -90,18 +101,10 @@ public partial class TransactionsViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void PrevMonth()
-    {
-        if (Month == 1) { Year--; Month = 12; }
-        else Month--;
-    }
+    private void PrevMonth() => SelectedMonth = SelectedMonth.AddMonths(-1);
 
     [RelayCommand]
-    private void NextMonth()
-    {
-        if (Month == 12) { Year++; Month = 1; }
-        else Month++;
-    }
+    private void NextMonth() => SelectedMonth = SelectedMonth.AddMonths(1);
 
     [RelayCommand]
     private void SetFilterType(string type) => FilterType = type;
@@ -184,6 +187,56 @@ public partial class TransactionsViewModel : ObservableObject
     {
         _db.DeleteTransaction(t.Id);
         Load();
+    }
+
+    [RelayCommand]
+    private void ImportCsv()
+    {
+        var dlg = new OpenFileDialog
+        {
+            Filter     = "CSVファイル (*.csv)|*.csv",
+            DefaultExt = ".csv",
+        };
+        if (dlg.ShowDialog() != true) return;
+        CsvImport.Load(dlg.FileName);
+        ShowCsvDialog = true;
+    }
+
+    [RelayCommand]
+    private void CancelCsvImport() => ShowCsvDialog = false;
+
+    [RelayCommand]
+    private void ExecuteCsvImport()
+    {
+        var rows = CsvImport.GetImportRows();
+        if (rows.Count == 0)
+        {
+            System.Windows.MessageBox.Show(
+                "インポートできるデータがありませんでした。\n列マッピングと金額のパース実装を確認してください。",
+                "インポート",
+                System.Windows.MessageBoxButton.OK,
+                System.Windows.MessageBoxImage.Warning);
+            return;
+        }
+        var catId  = _db.GetOrCreateUnclassifiedCategory(CsvImport.ImportType);
+        var dbRows = rows.Select(r => (r.date, r.amount, r.type, catId, r.memo)).ToList();
+        var count  = _db.BulkInsertTransactions(dbRows);
+        ShowCsvDialog = false;
+
+        // 同一月の場合は SelectedMonth を変えても OnSelectedMonthChanged が発火しないため明示的に Load
+        if (rows.Count > 0 && DateTime.TryParse(rows[0].date, out var dt))
+        {
+            var newMonth = new DateTime(dt.Year, dt.Month, 1);
+            if (SelectedMonth == newMonth) Load();
+            else SelectedMonth = newMonth;
+        }
+        else Load();
+
+        System.Windows.MessageBox.Show(
+            $"{count} 件をインポートしました。カテゴリは「未分類」として登録されています。",
+            "インポート完了",
+            System.Windows.MessageBoxButton.OK,
+            System.Windows.MessageBoxImage.Information);
     }
 
     [RelayCommand]

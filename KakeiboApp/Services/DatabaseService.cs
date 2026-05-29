@@ -6,8 +6,8 @@ namespace KakeiboApp.Services;
 
 public class DatabaseService
 {
-    private static DatabaseService? _instance;
-    public static DatabaseService Instance => _instance ??= new DatabaseService();
+    private static readonly DatabaseService _instance = new();
+    public static DatabaseService Instance => _instance;
 
     private readonly string _connectionString;
 
@@ -586,6 +586,52 @@ public class DatabaseService
             ins.Parameters.AddWithValue("@rid", id);
             ins.ExecuteNonQuery();
         }
+    }
+
+    // ─── CSV インポート ────────────────────────────────────────
+
+    // 「未分類」カテゴリを取得、なければ作成してIDを返す
+    public int GetOrCreateUnclassifiedCategory(string type)
+    {
+        using var conn = CreateConnection();
+        conn.Open();
+        using var sel = conn.CreateCommand();
+        sel.CommandText = "SELECT id FROM categories WHERE name='未分類' AND type=@t LIMIT 1";
+        sel.Parameters.AddWithValue("@t", type);
+        var existingId = sel.ExecuteScalar();
+        if (existingId != null && existingId != DBNull.Value) return Convert.ToInt32(existingId);
+
+        using var ins = conn.CreateCommand();
+        ins.CommandText = "INSERT INTO categories (name, type, color) VALUES ('未分類', @t, '#6B7280'); SELECT last_insert_rowid()";
+        ins.Parameters.AddWithValue("@t", type);
+        return Convert.ToInt32(ins.ExecuteScalar()!);
+    }
+
+    // SQLiteトランザクションでまとめてINSERT（件数を返す）
+    public int BulkInsertTransactions(List<(string date, int amount, string type, int categoryId, string? memo)> rows)
+    {
+        using var conn = CreateConnection();
+        conn.Open();
+        using var tx  = conn.BeginTransaction();
+        using var cmd = conn.CreateCommand();
+        cmd.Transaction = tx;
+        cmd.CommandText = "INSERT INTO transactions (date, amount, type, category_id, memo) VALUES (@d,@a,@t,@c,@m)";
+        var pD = cmd.Parameters.Add("@d", SqliteType.Text);
+        var pA = cmd.Parameters.Add("@a", SqliteType.Integer);
+        var pT = cmd.Parameters.Add("@t", SqliteType.Text);
+        var pC = cmd.Parameters.Add("@c", SqliteType.Integer);
+        var pM = cmd.Parameters.Add("@m", SqliteType.Text);
+        foreach (var (date, amount, type, catId, memo) in rows)
+        {
+            pD.Value = date;
+            pA.Value = amount;
+            pT.Value = type;
+            pC.Value = catId;
+            pM.Value = (object?)memo ?? DBNull.Value;
+            cmd.ExecuteNonQuery();
+        }
+        tx.Commit();
+        return rows.Count;
     }
 
     // ─── 設定 ─────────────────────────────────────────────────
