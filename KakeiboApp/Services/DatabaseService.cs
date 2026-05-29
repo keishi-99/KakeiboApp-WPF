@@ -6,6 +6,9 @@ namespace KakeiboApp.Services;
 
 public class DatabaseService
 {
+    private static DatabaseService? _instance;
+    public static DatabaseService Instance => _instance ??= new DatabaseService();
+
     private readonly string _connectionString;
 
     public DatabaseService()

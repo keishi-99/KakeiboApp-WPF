@@ -66,7 +66,7 @@ public partial class CategoryAnalysisViewModel : ObservableObject
         {
             Name   = c.Name,
             Values = [new ObservableValue(c.Total)],
-            Fill   = new SolidColorPaint(SKColor.Parse(c.Color)),
+            Fill   = new SolidColorPaint(SKColor.TryParse(c.Color, out var color) ? color : SKColors.Gray),
         }).ToArray();
 
     private static ObservableCollection<CategoryBreakdownItem> BuildBreakdown(List<CategorySummary> items)
