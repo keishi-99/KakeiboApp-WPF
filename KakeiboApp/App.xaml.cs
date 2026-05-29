@@ -8,7 +8,7 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
-        ThemeService.Initialize(new DatabaseService());
+        ThemeService.Initialize(DatabaseService.Instance);
     }
 }
 

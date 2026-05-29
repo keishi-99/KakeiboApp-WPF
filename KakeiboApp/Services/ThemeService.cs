@@ -25,13 +25,17 @@ public static class ThemeService
 
     private static void Apply(bool isDark)
     {
+        if (Application.Current == null) return;
+
         var paletteHelper = new PaletteHelper();
         var theme = paletteHelper.GetTheme();
         theme.SetBaseTheme(isDark ? BaseTheme.Dark : BaseTheme.Light);
         paletteHelper.SetTheme(theme);
 
         var dicts = Application.Current.Resources.MergedDictionaries;
-        var old = dicts.FirstOrDefault(d => d.Source?.OriginalString.Contains("Theme.xaml") == true);
+        var old = dicts.FirstOrDefault(d =>
+            d.Source?.OriginalString.EndsWith("LightTheme.xaml") == true ||
+            d.Source?.OriginalString.EndsWith("DarkTheme.xaml")  == true);
         if (old != null) dicts.Remove(old);
         var themeName = isDark ? "Dark" : "Light";
         dicts.Add(new ResourceDictionary

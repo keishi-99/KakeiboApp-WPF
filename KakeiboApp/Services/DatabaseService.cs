@@ -6,6 +6,9 @@ namespace KakeiboApp.Services;
 
 public class DatabaseService
 {
+    private static DatabaseService? _instance;
+    public static DatabaseService Instance => _instance ??= new DatabaseService();
+
     private readonly string _connectionString;
 
     public DatabaseService()
@@ -594,7 +597,7 @@ public class DatabaseService
         using var cmd = conn.CreateCommand();
         cmd.CommandText = "SELECT value FROM settings WHERE key = @k";
         cmd.Parameters.AddWithValue("@k", key);
-        return cmd.ExecuteScalar() as string;
+        return cmd.ExecuteScalar()?.ToString();
     }
 
     public void SetSetting(string key, string value)

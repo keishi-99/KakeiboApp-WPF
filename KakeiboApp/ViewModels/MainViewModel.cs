@@ -23,7 +23,7 @@ public partial class MainViewModel : ObservableObject
 
     public MainViewModel()
     {
-        _db              = new DatabaseService();
+        _db              = DatabaseService.Instance;
         Dashboard        = new DashboardViewModel(_db);
         Transactions     = new TransactionsViewModel(_db);
         Categories       = new CategoriesViewModel(_db);
