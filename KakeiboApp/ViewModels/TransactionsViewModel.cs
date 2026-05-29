@@ -223,11 +223,14 @@ public partial class TransactionsViewModel : ObservableObject
         var count  = _db.BulkInsertTransactions(dbRows);
         ShowCsvDialog = false;
 
-        // インポートした最初のデータの年月に移動（SelectedMonth を変えると Load が1回だけ走る）
+        // 同一月の場合は SelectedMonth を変えても OnSelectedMonthChanged が発火しないため明示的に Load
         if (rows.Count > 0 && DateTime.TryParse(rows[0].date, out var dt))
-            SelectedMonth = new DateTime(dt.Year, dt.Month, 1);
-        else
-            Load();
+        {
+            var newMonth = new DateTime(dt.Year, dt.Month, 1);
+            if (SelectedMonth == newMonth) Load();
+            else SelectedMonth = newMonth;
+        }
+        else Load();
 
         System.Windows.MessageBox.Show(
             $"{count} 件をインポートしました。カテゴリは「未分類」として登録されています。",

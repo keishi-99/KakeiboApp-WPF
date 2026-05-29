@@ -598,7 +598,8 @@ public class DatabaseService
         using var sel = conn.CreateCommand();
         sel.CommandText = "SELECT id FROM categories WHERE name='未分類' AND type=@t LIMIT 1";
         sel.Parameters.AddWithValue("@t", type);
-        if (sel.ExecuteScalar() is long existingId) return (int)existingId;
+        var existingId = sel.ExecuteScalar();
+        if (existingId != null && existingId != DBNull.Value) return Convert.ToInt32(existingId);
 
         using var ins = conn.CreateCommand();
         ins.CommandText = "INSERT INTO categories (name, type, color) VALUES ('未分類', @t, '#6B7280'); SELECT last_insert_rowid()";

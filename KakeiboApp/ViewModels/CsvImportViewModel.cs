@@ -52,7 +52,6 @@ public partial class CsvImportViewModel : ObservableObject {
             if (dateIdx >= row.Count || amountIdx >= row.Count) continue;
             var dateStr = ParseDate(row[dateIdx]);
             if (dateStr == null) continue;
-            // TODO(human): TryParseAmount を実装してからインポートが機能します
             if (!TryParseAmount(row[amountIdx], out var amount)) continue;
             var memo = memoIdx >= 0 && memoIdx < row.Count ? row[memoIdx].Trim() : null;
             if (string.IsNullOrEmpty(memo)) memo = null;
@@ -62,10 +61,12 @@ public partial class CsvImportViewModel : ObservableObject {
     }
 
     private static string? ParseDate(string raw) {
-        // "/" を "-" に正規化してから DateTime.TryParse で解釈
+        // "/" を "-" に正規化してから CurrentCulture → InvariantCulture の順で解釈
         raw = raw.Trim().Replace("/", "-");
-        if (DateTime.TryParse(raw, System.Globalization.CultureInfo.InvariantCulture,
-                System.Globalization.DateTimeStyles.None, out var dt))
+        if (DateTime.TryParse(raw, System.Globalization.CultureInfo.CurrentCulture,
+                System.Globalization.DateTimeStyles.None, out var dt) ||
+            DateTime.TryParse(raw, System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None, out dt))
             return dt.ToString("yyyy-MM-dd");
         return null;
     }
