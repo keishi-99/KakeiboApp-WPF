@@ -4,6 +4,7 @@ using KakeiboApp.Models;
 using KakeiboApp.Services;
 using Microsoft.Win32;
 using System.Collections.ObjectModel;
+using System.Globalization;
 using System.IO;
 using System.Text;
 
@@ -239,7 +240,7 @@ public partial class TransactionsViewModel : ObservableObject
         ShowEdyDialog = false;
 
         // インポートされた最初の取引の月へ遷移
-        if (DateTime.TryParse(rows[0].date, out var dt))
+        if (DateTime.TryParse(rows[0].date, CultureInfo.InvariantCulture, DateTimeStyles.None, out var dt))
         {
             var newMonth = new DateTime(dt.Year, dt.Month, 1);
             if (SelectedMonth == newMonth) Load();
@@ -276,7 +277,7 @@ public partial class TransactionsViewModel : ObservableObject
         ShowCsvDialog = false;
 
         // 同一月の場合は SelectedMonth を変えても OnSelectedMonthChanged が発火しないため明示的に Load
-        if (rows.Count > 0 && DateTime.TryParse(rows[0].date, out var dt))
+        if (rows.Count > 0 && DateTime.TryParse(rows[0].date, CultureInfo.InvariantCulture, DateTimeStyles.None, out var dt))
         {
             var newMonth = new DateTime(dt.Year, dt.Month, 1);
             if (SelectedMonth == newMonth) Load();

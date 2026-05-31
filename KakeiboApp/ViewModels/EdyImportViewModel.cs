@@ -54,15 +54,17 @@ public partial class EdyImportViewModel : ObservableObject
             var dateMatch = DateLineRegex().Match(line.Trim());
             if (dateMatch.Success)
             {
-                if (DateTime.TryParse(dateMatch.Groups[1].Value, CultureInfo.InvariantCulture, DateTimeStyles.None, out var dt))
-                    currentDate = dt.ToString("yyyy-MM-dd");
+                // パース失敗時は null にリセットして前日付で誤インポートされるのを防ぐ
+                currentDate = DateTime.TryParse(dateMatch.Groups[1].Value, CultureInfo.InvariantCulture, DateTimeStyles.None, out var dt)
+                    ? dt.ToString("yyyy-MM-dd")
+                    : null;
                 continue;
             }
 
             if (currentDate == null) continue;
 
             // お支払い行の判定（チャージ・ヘッダー等は "お支払い" を含まないためスキップ）
-            var payMatch = PaymentLineRegex().Match(line);
+            var payMatch = PaymentLineRegex().Match(line.Trim());
             if (!payMatch.Success) continue;
 
             var storeName = payMatch.Groups[1].Value.Trim();
