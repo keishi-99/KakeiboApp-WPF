@@ -364,22 +364,21 @@
 
                     <!-- プレビュー一覧 -->
                     <materialDesign:Card Margin="0,0,0,20">
-                        <ScrollViewer MaxHeight="220" VerticalScrollBarVisibility="Auto">
-                            <DataGrid ItemsSource="{Binding EdyImport.PreviewRows}"
-                                      AutoGenerateColumns="False"
-                                      IsReadOnly="True"
-                                      CanUserSortColumns="False"
-                                      Style="{StaticResource MaterialDesignDataGrid}"
-                                      materialDesign:DataGridAssist.CellPadding="8,6"
-                                      GridLinesVisibility="Horizontal"
-                                      HeadersVisibility="Column">
-                                <DataGrid.Columns>
-                                    <DataGridTextColumn Header="日付" Binding="{Binding Date}" Width="100"/>
-                                    <DataGridTextColumn Header="店名" Binding="{Binding StoreName}" Width="*"/>
-                                    <DataGridTextColumn Header="金額" Binding="{Binding Amount, StringFormat={}{0:N0}円}" Width="100"/>
-                                </DataGrid.Columns>
-                            </DataGrid>
-                        </ScrollViewer>
+                        <DataGrid ItemsSource="{Binding EdyImport.PreviewRows}"
+                                  MaxHeight="220"
+                                  AutoGenerateColumns="False"
+                                  IsReadOnly="True"
+                                  CanUserSortColumns="False"
+                                  Style="{StaticResource MaterialDesignDataGrid}"
+                                  materialDesign:DataGridAssist.CellPadding="8,6"
+                                  GridLinesVisibility="Horizontal"
+                                  HeadersVisibility="Column">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="日付" Binding="{Binding Date}" Width="100"/>
+                                <DataGridTextColumn Header="店名" Binding="{Binding StoreName}" Width="*"/>
+                                <DataGridTextColumn Header="金額" Binding="{Binding Amount, StringFormat={}{0:N0}円}" Width="100"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
                     </materialDesign:Card>
 
                     <!-- アクションボタン -->

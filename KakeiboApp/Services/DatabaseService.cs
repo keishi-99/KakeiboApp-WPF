@@ -65,6 +65,8 @@ public class DatabaseService
                 category_id INTEGER,
                 amount INTEGER NOT NULL
             );
+            CREATE INDEX IF NOT EXISTS idx_transactions_lookup
+                ON transactions(date, amount, type);
         ";
         cmd.ExecuteNonQuery();
         SeedDefaultCategories(conn);
@@ -621,7 +623,7 @@ public class DatabaseService
         checkCmd.CommandText = @"
             SELECT COUNT(*) FROM transactions
             WHERE date = @d AND amount = @a AND type = @t
-              AND ((@m IS NULL AND memo IS NULL) OR memo = @m)";
+              AND memo IS @m";
         var ckD = checkCmd.Parameters.Add("@d", SqliteType.Text);
         var ckA = checkCmd.Parameters.Add("@a", SqliteType.Integer);
         var ckT = checkCmd.Parameters.Add("@t", SqliteType.Text);
