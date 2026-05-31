@@ -14,7 +14,7 @@ public partial class TransactionsView : UserControl
     // 「インポート」ボタン左クリックでドロップダウンメニューを表示
     private void OnImportMenuClick(object sender, RoutedEventArgs e)
     {
-        var button = (Button)sender;
+        if (sender is not Button button || button.ContextMenu is null) return;
         button.ContextMenu.DataContext      = DataContext;
         button.ContextMenu.PlacementTarget  = button;
         button.ContextMenu.Placement        = PlacementMode.Bottom;

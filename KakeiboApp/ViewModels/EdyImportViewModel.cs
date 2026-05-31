@@ -68,9 +68,9 @@ public partial class EdyImportViewModel : ObservableObject
             if (!payMatch.Success) continue;
 
             var storeName = payMatch.Groups[1].Value.Trim();
-            var amountStr = payMatch.Groups[2].Value.Replace(",", "");
-            if (!int.TryParse(amountStr, out var rawAmount)) continue;
-            var amount = Math.Abs(rawAmount);
+            // TrimStart('-') で符号を除いてからパース（Math.Abs による OverflowException を回避）
+            var amountStr = payMatch.Groups[2].Value.Replace(",", "").TrimStart('-');
+            if (!int.TryParse(amountStr, out var amount)) continue;
             if (amount <= 0) continue;
 
             result.Add(new EdyPreviewRow

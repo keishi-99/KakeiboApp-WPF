@@ -214,7 +214,6 @@ public partial class TransactionsViewModel : ObservableObject
     private void ImportEdy()
     {
         EdyImport.PasteText = "";
-        EdyImport.Parse();
         ShowEdyDialog = true;
     }
 
