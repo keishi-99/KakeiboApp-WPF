@@ -536,6 +536,33 @@ public class DatabaseService
         return list;
     }
 
+    // 年間を月別・カテゴリ別に集計する（積み上げ棒グラフ用）
+    // 戻り値: (月番号 1〜12, カテゴリ名, カテゴリ色, 合計金額)
+    public List<(int month, string name, string color, int total)> GetAnnualMonthlyCategorySummary(int year, string type)
+    {
+        var list = new List<(int, string, string, int)>();
+        using var conn = CreateConnection();
+        conn.Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = @"
+            SELECT CAST(strftime('%m', t.date) AS INTEGER) as month,
+                   c.name, c.color, SUM(t.amount) as total
+            FROM transactions t
+            JOIN categories c ON t.category_id = c.id
+            WHERE t.type = @type AND strftime('%Y', t.date) = @y
+            GROUP BY month, t.category_id
+            ORDER BY month, total DESC";
+        cmd.Parameters.AddWithValue("@type", type);
+        cmd.Parameters.AddWithValue("@y", year.ToString());
+        using var r = cmd.ExecuteReader();
+        while (r.Read())
+        {
+            if (r.IsDBNull(0) || r.IsDBNull(1) || r.IsDBNull(2) || r.IsDBNull(3)) continue;
+            list.Add((r.GetInt32(0), r.GetString(1), r.GetString(2), r.GetInt32(3)));
+        }
+        return list;
+    }
+
     public List<MonthlySummary> GetAnnualSummary(int year)
     {
         var list = new List<MonthlySummary>();

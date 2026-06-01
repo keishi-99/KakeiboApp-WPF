@@ -161,6 +161,38 @@
                                FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource AppPrimaryFg}" />
                 </Border>
 
+                <!-- 年間円グラフ -->
+                <UniformGrid Columns="2" Margin="16,16,16,0">
+                    <StackPanel Margin="0,0,12,0">
+                        <TextBlock Text="支出内訳" FontSize="12" Foreground="{DynamicResource AppSecondaryFg}"
+                                   HorizontalAlignment="Center" Margin="0,0,0,4" />
+                        <lvc:PieChart Series="{Binding AnnualExpensePieSeries}" Height="180"
+                                      InitialRotation="-90" />
+                    </StackPanel>
+                    <StackPanel Margin="12,0,0,0">
+                        <TextBlock Text="収入内訳" FontSize="12" Foreground="{DynamicResource AppSecondaryFg}"
+                                   HorizontalAlignment="Center" Margin="0,0,0,4" />
+                        <lvc:PieChart Series="{Binding AnnualIncomePieSeries}" Height="180"
+                                      InitialRotation="-90" />
+                    </StackPanel>
+                </UniformGrid>
+
+                <!-- 年間月別推移（積み上げ棒グラフ） -->
+                <StackPanel Margin="16,12,16,0">
+                    <TextBlock Text="支出 月別推移" FontSize="12" Foreground="{DynamicResource AppSecondaryFg}"
+                               Margin="0,0,0,4" />
+                    <lvc:CartesianChart Series="{Binding AnnualExpenseStackedSeries}"
+                                        XAxes="{Binding AnnualExpenseXAxis}"
+                                        Height="200" />
+                </StackPanel>
+                <StackPanel Margin="16,12,16,8">
+                    <TextBlock Text="収入 月別推移" FontSize="12" Foreground="{DynamicResource AppSecondaryFg}"
+                               Margin="0,0,0,4" />
+                    <lvc:CartesianChart Series="{Binding AnnualIncomeStackedSeries}"
+                                        XAxes="{Binding AnnualIncomeXAxis}"
+                                        Height="200" />
+                </StackPanel>
+
                 <UniformGrid Columns="2" Margin="16">
                     <!-- 支出カテゴリ -->
                     <StackPanel Margin="0,0,12,0">

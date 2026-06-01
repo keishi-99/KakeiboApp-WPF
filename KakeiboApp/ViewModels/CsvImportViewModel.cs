@@ -59,7 +59,9 @@ public partial class CsvImportViewModel : ObservableObject
         // 先頭に「未設定」ダミーを挿入して ComboBox から null に戻せるようにする
         var pms = _db.GetPaymentMethods();
         pms.Insert(0, new PaymentMethod { Id = 0, Name = "未設定" });
-        PaymentMethods = pms;
+        PaymentMethods        = pms;
+        // ダイアログ再オープン時に前回の選択を引き継がないようリセットする
+        SelectedPaymentMethod = null;
         UpdateAvailableCategories();
     }
 
