@@ -149,18 +149,18 @@ public partial class CsvImportViewModel : ObservableObject
     }
 
     // Step2 での編集結果を返す（TransactionsViewModel.ExecuteCsvImport() から呼ぶ）
-    // 日付の自動正規化・金額のカンマ除去も行う
+    // 日付は ParseDate で自動正規化（"2026/02/28" 等も yyyy-MM-dd に統一）
+    // 金額はカンマ除去してパース（"1,240" 等の入力揺れに対応）
     public List<(string date, int amount, string type, int categoryId, string? memo)> GetImportRows()
         => EditableRows.Select(r => (
-            DateTime.TryParse(r.Date, CultureInfo.InvariantCulture, DateTimeStyles.None, out var dt)
-                ? dt.ToString("yyyy-MM-dd") : r.Date,
+            ParseDate(r.Date) ?? r.Date,
             int.TryParse(r.Amount?.Replace(",", "").Trim(), out var amt) ? amt : 0,
             ImportType,
             r.CategoryId,
             string.IsNullOrWhiteSpace(r.Memo) ? null : (string?)r.Memo
         )).ToList();
 
-    private static string? ParseDate(string raw)
+    public static string? ParseDate(string raw)
     {
         // "/" を "-" に正規化してから CurrentCulture → InvariantCulture の順で解釈
         raw = raw.Trim().Replace("/", "-");
