@@ -8,6 +8,7 @@ using LiveChartsCore.SkiaSharpView;
 using LiveChartsCore.SkiaSharpView.Painting;
 using SkiaSharp;
 using System.Collections.ObjectModel;
+using LiveChartsCore.Kernel.Sketches;
 
 namespace KakeiboApp.ViewModels;
 
@@ -31,8 +32,25 @@ public partial class CategoryAnalysisViewModel : ObservableObject
     [ObservableProperty] private ObservableCollection<CategoryBreakdownItem> _annualExpenses  = [];
     [ObservableProperty] private ObservableCollection<CategoryBreakdownItem> _annualIncomes   = [];
 
+    // 月間グラフ
     [ObservableProperty] private ISeries[] _expensePieSeries = [];
     [ObservableProperty] private ISeries[] _incomePieSeries  = [];
+
+    // 年間グラフ
+    [ObservableProperty] private ISeries[]             _annualExpensePieSeries     = [];
+    [ObservableProperty] private ISeries[]             _annualIncomePieSeries      = [];
+    [ObservableProperty] private ISeries[]             _annualExpenseStackedSeries = [];
+    [ObservableProperty] private ISeries[]             _annualIncomeStackedSeries  = [];
+
+    // 棒グラフの横軸ラベル（1月〜12月）
+    public static ICartesianAxis[] MonthAxis { get; } =
+    [
+        new Axis
+        {
+            Labels   = ["1月","2月","3月","4月","5月","6月","7月","8月","9月","10月","11月","12月"],
+            TextSize = 11,
+        }
+    ];
 
     public int Year  => CurrentDate.Year;
     public int Month => CurrentDate.Month;
@@ -57,8 +75,14 @@ public partial class CategoryAnalysisViewModel : ObservableObject
 
     private void LoadAnnual()
     {
-        AnnualExpenses = BuildBreakdown(_db.GetAnnualCategorySummary(Year, "expense"));
-        AnnualIncomes  = BuildBreakdown(_db.GetAnnualCategorySummary(Year, "income"));
+        var annualExpenses = _db.GetAnnualCategorySummary(Year, "expense");
+        var annualIncomes  = _db.GetAnnualCategorySummary(Year, "income");
+        AnnualExpenses          = BuildBreakdown(annualExpenses);
+        AnnualIncomes           = BuildBreakdown(annualIncomes);
+        AnnualExpensePieSeries  = BuildPieSeries(annualExpenses);
+        AnnualIncomePieSeries   = BuildPieSeries(annualIncomes);
+        AnnualExpenseStackedSeries = BuildAnnualStackedSeries(_db.GetAnnualMonthlyCategorySummary(Year, "expense"));
+        AnnualIncomeStackedSeries  = BuildAnnualStackedSeries(_db.GetAnnualMonthlyCategorySummary(Year, "income"));
     }
 
     private static ISeries[] BuildPieSeries(List<CategorySummary> items) =>
@@ -68,6 +92,29 @@ public partial class CategoryAnalysisViewModel : ObservableObject
             Values = [new ObservableValue(c.Total)],
             Fill   = new SolidColorPaint(!string.IsNullOrEmpty(c.Color) && SKColor.TryParse(c.Color, out var color) ? color : SKColors.Gray),
         }).ToArray();
+
+    // カテゴリ別月別データから積み上げ棒グラフ用シリーズを構築する
+    private static ISeries[] BuildAnnualStackedSeries(List<(int month, string name, string color, int total)> items)
+    {
+        // カテゴリ名でグループ化し、各カテゴリの 1〜12 月分の値を配列にまとめる
+        return items
+            .GroupBy(x => x.name)
+            .Select(g =>
+            {
+                var monthly = new double[12];
+                foreach (var (month, _, _, total) in g)
+                    monthly[month - 1] = total;
+                SKColor.TryParse(g.First().color, out var color);
+                return (ISeries)new StackedColumnSeries<double>
+                {
+                    Name        = g.Key,
+                    Values      = monthly,
+                    Fill        = new SolidColorPaint(color != default ? color : SKColors.Gray),
+                    MaxBarWidth = 40,
+                };
+            })
+            .ToArray();
+    }
 
     private static ObservableCollection<CategoryBreakdownItem> BuildBreakdown(List<CategorySummary> items)
     {
