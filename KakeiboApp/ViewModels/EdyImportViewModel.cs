@@ -1,20 +1,33 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using KakeiboApp.Models;
+using KakeiboApp.Services;
+using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Text.RegularExpressions;
 
 namespace KakeiboApp.ViewModels;
 
-public class EdyPreviewRow
+// DataGrid 1行分のデータ（支払い1件）。双方向バインドのため ObservableObject を継承
+public partial class EdyEditableRow : ObservableObject
 {
-    public string Date { get; set; } = "";
-    public string StoreName { get; set; } = "";
-    public int Amount { get; set; }
+    [ObservableProperty] private string    _date     = "";
+    [ObservableProperty] private string    _memo     = "";
+    // string 型にすることで DataGridTextColumn での非数値入力時のサイレント失敗を防ぐ
+    [ObservableProperty] private string    _amount   = "";
+    [ObservableProperty] private Category? _category;
+
+    // DB登録時に使用するカテゴリID（Category が null の場合は 0）
+    public int CategoryId => Category?.Id ?? 0;
 }
 
 public partial class EdyImportViewModel : ObservableObject
 {
+    private readonly DatabaseService _db;
+
     [ObservableProperty] private string _pasteText = "";
-    [ObservableProperty] private List<EdyPreviewRow> _previewRows = [];
+    [ObservableProperty] private ObservableCollection<EdyEditableRow> _previewRows = [];
+    [ObservableProperty] private List<Category> _expenseCategories = [];
 
     public int RowCount => PreviewRows.Count;
 
@@ -25,25 +38,41 @@ public partial class EdyImportViewModel : ObservableObject
 
     // お支払い行パターン（スペース区切り・タブ区切りどちらも対応）
     // グループ1: 時刻, グループ2: 店名, グループ3: 金額
-    // 例: "15:06    すき家    お支払い        -1,240円"
-    //     "19:06    ダイレックス 蓑原店    お支払い        -900円"
-    // チャージ行は "お支払い" を含まないため自然に除外される
     [GeneratedRegex(@"^(\d{1,2}:\d{2})\s+(.+?)\s+お支払い\s+.*?(-?\d[\d,]*)円\s*$")]
     private static partial Regex PaymentLineRegex();
 
+    public EdyImportViewModel(DatabaseService db) => _db = db;
+
+    // ダイアログを開く前に呼ぶ。支出カテゴリ一覧をロードする
+    public void LoadCategories()
+    {
+        ExpenseCategories = _db.GetCategories().Where(c => c.Type == "expense").ToList();
+    }
+
     partial void OnPasteTextChanged(string value) => Parse();
 
-    partial void OnPreviewRowsChanged(List<EdyPreviewRow> value)
+    partial void OnPreviewRowsChanged(ObservableCollection<EdyEditableRow> value)
         => OnPropertyChanged(nameof(RowCount));
+
+    // 行削除コマンド
+    [RelayCommand]
+    private void DeleteRow(EdyEditableRow row)
+    {
+        PreviewRows.Remove(row);
+        OnPropertyChanged(nameof(RowCount));
+    }
 
     public void Parse()
     {
-        var result = new List<EdyPreviewRow>();
+        var result = new ObservableCollection<EdyEditableRow>();
         if (string.IsNullOrWhiteSpace(PasteText))
         {
             PreviewRows = result;
             return;
         }
+
+        // パース時点の先頭支出カテゴリをデフォルトとしてセット
+        var defaultCategory = ExpenseCategories.FirstOrDefault();
 
         string? currentDate = null;
 
@@ -78,18 +107,28 @@ public partial class EdyImportViewModel : ObservableObject
             if (!int.TryParse(amountStr, out var amount)) continue;
             if (amount <= 0) continue;
 
-            result.Add(new EdyPreviewRow
+            result.Add(new EdyEditableRow
             {
-                Date      = currentDate,
+                Date     = currentDate,
                 // 時刻を付与して同日・同額・同店舗の複数決済が重複と誤判定されるのを防ぐ
-                StoreName = $"{storeName} ({time})",
-                Amount    = amount,
+                Memo     = $"{storeName} ({time})",
+                Amount   = amount.ToString(),
+                Category = defaultCategory,
             });
         }
 
         PreviewRows = result;
     }
 
-    public List<(string date, int amount, string type, string? memo)> GetImportRows()
-        => PreviewRows.Select(r => (r.Date, r.Amount, "expense", (string?)r.StoreName)).ToList();
+    public List<(string date, int amount, string type, int categoryId, string? memo)> GetImportRows()
+        // 日付は CsvImportViewModel.ParseDate で自動正規化（"2026/02/28" 等も yyyy-MM-dd に統一）
+        // 金額は CsvImportViewModel.TryParseAmount で通貨記号・カンマ等の入力揺れに対応
+        // いずれも変換失敗は空文字/0 → インポート前バリデーションで検出される
+        => PreviewRows.Select(r => (
+            CsvImportViewModel.ParseDate(r.Date) ?? r.Date,
+            CsvImportViewModel.TryParseAmount(r.Amount ?? "", out var amt) ? amt : 0,
+            "expense",
+            r.CategoryId,
+            (string?)r.Memo
+        )).ToList();
 }

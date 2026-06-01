@@ -1,45 +1,151 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using KakeiboApp.Models;
 using KakeiboApp.Services;
+using System.Collections.ObjectModel;
+using System.Globalization;
 
 namespace KakeiboApp.ViewModels;
 
-public class CsvColumnInfo {
+public class CsvColumnInfo
+{
     public string Header { get; set; } = "";
-    public string Sample { get; set; } = "";
+    public string Sample  { get; set; } = "";
 }
 
-public partial class CsvImportViewModel : ObservableObject {
-    private List<List<string>> _rows = [];
+// DataGrid 1行分のデータ（CSV 1行分）。双方向バインドのため ObservableObject を継承
+public partial class CsvEditableRow : ObservableObject
+{
+    [ObservableProperty] private string    _date     = "";
+    [ObservableProperty] private string    _memo     = "";
+    // string 型にすることで DataGridTextColumn での非数値入力時のサイレント失敗を防ぐ
+    [ObservableProperty] private string    _amount   = "";
+    [ObservableProperty] private Category? _category;
 
-    [ObservableProperty] private List<string> _headers = [];
-    [ObservableProperty] private List<CsvColumnInfo> _columnInfo = [];
-    [ObservableProperty] private string? _dateColumn;
-    [ObservableProperty] private string? _amountColumn;
-    [ObservableProperty] private string? _memoColumn;
-    [ObservableProperty] private string _importType = "expense";
-    [ObservableProperty] private int _rowCount;
+    // DB登録時に使用するカテゴリID（Category が null の場合は 0）
+    public int CategoryId => Category?.Id ?? 0;
+}
+
+public partial class CsvImportViewModel : ObservableObject
+{
+    private readonly DatabaseService _db;
+    private List<Category>      _allCategories = [];
+    private List<List<string>>  _rows          = [];
+
+    [ObservableProperty] private List<string>                        _headers            = [];
+    [ObservableProperty] private List<CsvColumnInfo>                 _columnInfo         = [];
+    [ObservableProperty] private string?                             _dateColumn;
+    [ObservableProperty] private string?                             _amountColumn;
+    [ObservableProperty] private string?                             _memoColumn;
+    [ObservableProperty] private string                              _importType         = "expense";
+    [ObservableProperty] private bool                                _showPreview;
+    [ObservableProperty] private List<Category>                      _availableCategories = [];
+    [ObservableProperty] private ObservableCollection<CsvEditableRow> _editableRows       = [];
+
+    // Step1（列マッピング）: CSV行数、Step2（DataGrid）: 編集中の行数
+    public int     RowCount    => ShowPreview ? EditableRows.Count : _rows.Count;
+    // ShowPreview の逆数（XAML から Visibility に使う）
+    public bool    ShowMapping => !ShowPreview;
+
+    public CsvImportViewModel(DatabaseService db) => _db = db;
+
+    // ダイアログを開く前に呼ぶ。全カテゴリをロードする
+    public void LoadCategories()
+    {
+        _allCategories = _db.GetCategories();
+        UpdateAvailableCategories();
+    }
 
     [RelayCommand]
     private void SetImportType(string type) => ImportType = type;
 
-    public void Load(string filePath) {
+    partial void OnImportTypeChanged(string value) => UpdateAvailableCategories();
+
+    partial void OnShowPreviewChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ShowMapping));
+        OnPropertyChanged(nameof(RowCount));
+    }
+
+    partial void OnEditableRowsChanged(ObservableCollection<CsvEditableRow> value)
+        => OnPropertyChanged(nameof(RowCount));
+
+    private void UpdateAvailableCategories()
+        => AvailableCategories = _allCategories.Where(c => c.Type == ImportType).ToList();
+
+    // 行削除コマンド
+    [RelayCommand]
+    private void DeleteRow(CsvEditableRow row)
+    {
+        EditableRows.Remove(row);
+        OnPropertyChanged(nameof(RowCount));
+    }
+
+    // Step1 → Step2: 列マッピングに従い EditableRows を構築してプレビューへ
+    [RelayCommand]
+    private void BuildPreview()
+    {
+        // 必須列が未選択の場合はエラーを表示して中断
+        if (string.IsNullOrEmpty(DateColumn) || string.IsNullOrEmpty(AmountColumn))
+        {
+            System.Windows.MessageBox.Show(
+                "日付列と金額列をマッピングしてください。",
+                "入力エラー",
+                System.Windows.MessageBoxButton.OK,
+                System.Windows.MessageBoxImage.Error);
+            return;
+        }
+        var parsed = ParseRawRows();
+        if (parsed.Count == 0)
+        {
+            System.Windows.MessageBox.Show(
+                "インポート可能なデータが解析できませんでした。\n列のマッピングやデータの内容を確認してください。",
+                "解析エラー",
+                System.Windows.MessageBoxButton.OK,
+                System.Windows.MessageBoxImage.Warning);
+            return;
+        }
+        var defaultCategory = AvailableCategories.FirstOrDefault();
+        EditableRows = new ObservableCollection<CsvEditableRow>(
+            parsed.Select(r => new CsvEditableRow
+            {
+                Date     = r.date,
+                Memo     = r.memo ?? "",
+                Amount   = r.amount.ToString(),
+                Category = defaultCategory,
+            })
+        );
+        ShowPreview = true;
+    }
+
+    // Step2 → Step1: 戻るコマンド
+    [RelayCommand]
+    private void BackToMapping() => ShowPreview = false;
+
+    public void Load(string filePath)
+    {
         var (headers, rows) = CsvParser.Parse(filePath);
-        _rows = rows;
-        Headers = headers;
-        RowCount = rows.Count;
-        ColumnInfo = headers.Select((h, i) => new CsvColumnInfo {
+        _rows      = rows;
+        Headers    = headers;
+        ColumnInfo = headers.Select((h, i) => new CsvColumnInfo
+        {
             Header = h,
             Sample = rows.Count > 0 && i < rows[0].Count ? rows[0][i] : "",
         }).ToList();
 
         // ヘッダー名からよく使われる列を自動推定
-        DateColumn = headers.FirstOrDefault(h => h.Contains("日") || h.Contains("date", StringComparison.OrdinalIgnoreCase));
+        DateColumn   = headers.FirstOrDefault(h => h.Contains("日") || h.Contains("date",   StringComparison.OrdinalIgnoreCase));
         AmountColumn = headers.FirstOrDefault(h => h.Contains("金額") || h.Contains("amount", StringComparison.OrdinalIgnoreCase));
-        MemoColumn = headers.FirstOrDefault(h => h.Contains("店名") || h.Contains("商品") || h.Contains("memo", StringComparison.OrdinalIgnoreCase));
+        MemoColumn   = headers.FirstOrDefault(h => h.Contains("店名") || h.Contains("商品") || h.Contains("memo", StringComparison.OrdinalIgnoreCase));
+
+        // ファイルを読み直したら Step1 に戻す
+        ShowPreview = false;
+        OnPropertyChanged(nameof(RowCount));
     }
 
-    public List<(string date, int amount, string type, string? memo)> GetImportRows() {
+    // 列マッピングに基づいて生データをパースする（BuildPreview 用）
+    private List<(string date, int amount, string type, string? memo)> ParseRawRows()
+    {
         if (DateColumn == null || AmountColumn == null) return [];
 
         int dateIdx   = Headers.IndexOf(DateColumn);
@@ -48,7 +154,8 @@ public partial class CsvImportViewModel : ObservableObject {
         int memoIdx = MemoColumn != null ? Headers.IndexOf(MemoColumn) : -1;
 
         var result = new List<(string, int, string, string?)>();
-        foreach (var row in _rows) {
+        foreach (var row in _rows)
+        {
             if (dateIdx >= row.Count || amountIdx >= row.Count) continue;
             var dateStr = ParseDate(row[dateIdx]);
             if (dateStr == null) continue;
@@ -60,24 +167,35 @@ public partial class CsvImportViewModel : ObservableObject {
         return result;
     }
 
-    private static string? ParseDate(string raw) {
+    // Step2 での編集結果を返す（TransactionsViewModel.ExecuteCsvImport() から呼ぶ）
+    // 日付は ParseDate で自動正規化（"2026/02/28" 等も yyyy-MM-dd に統一）
+    // 金額は TryParseAmount で通貨記号・カンマ等の入力揺れに対応
+    public List<(string date, int amount, string type, int categoryId, string? memo)> GetImportRows()
+        => EditableRows.Select(r => (
+            ParseDate(r.Date) ?? r.Date,
+            TryParseAmount(r.Amount ?? "", out var amt) ? amt : 0,
+            ImportType,
+            r.CategoryId,
+            string.IsNullOrWhiteSpace(r.Memo) ? null : (string?)r.Memo
+        )).ToList();
+
+    public static string? ParseDate(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return null;
         // "/" を "-" に正規化してから CurrentCulture → InvariantCulture の順で解釈
         raw = raw.Trim().Replace("/", "-");
-        if (DateTime.TryParse(raw, System.Globalization.CultureInfo.CurrentCulture,
-                System.Globalization.DateTimeStyles.None, out var dt) ||
-            DateTime.TryParse(raw, System.Globalization.CultureInfo.InvariantCulture,
-                System.Globalization.DateTimeStyles.None, out dt))
+        if (DateTime.TryParse(raw, CultureInfo.CurrentCulture,   DateTimeStyles.None, out var dt) ||
+            DateTime.TryParse(raw, CultureInfo.InvariantCulture, DateTimeStyles.None, out dt))
             return dt.ToString("yyyy-MM-dd");
         return null;
     }
 
-    public static bool TryParseAmount(string raw, out int result) {
-        var cleaned = raw.Trim()
-            .Replace(",", "")
-            .Replace("￥", "")
-            .Replace("¥", "");
-        if (double.TryParse(cleaned, System.Globalization.NumberStyles.Any,
-                System.Globalization.CultureInfo.InvariantCulture, out var val)) {
+    public static bool TryParseAmount(string? raw, out int result)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) { result = 0; return false; }
+        var cleaned = raw.Trim().Replace(",", "").Replace("￥", "").Replace("¥", "");
+        if (double.TryParse(cleaned, NumberStyles.Any, CultureInfo.InvariantCulture, out var val))
+        {
             result = (int)Math.Abs(val);
             return true;
         }
