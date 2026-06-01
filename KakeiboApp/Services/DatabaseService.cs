@@ -645,7 +645,7 @@ public class DatabaseService
             ckA.Value = amount;
             ckT.Value = type;
             ckM.Value = (object?)memo ?? DBNull.Value;
-            var count = (long)(checkCmd.ExecuteScalar() ?? 0L);
+            var count = Convert.ToInt64(checkCmd.ExecuteScalar());
 
             if (count > 0) { skipped++; continue; }
 

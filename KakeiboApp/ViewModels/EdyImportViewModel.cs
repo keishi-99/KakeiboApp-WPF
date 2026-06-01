@@ -19,8 +19,8 @@ public partial class EdyImportViewModel : ObservableObject
     public int RowCount => PreviewRows.Count;
 
     // 日付行パターン: "2026/2/28(土)" "2026/2/28（土）" "2026/2/28 (土)"
-    // \s* で日付と括弧の間のスペース有無に対応
-    [GeneratedRegex(@"^(\d{4}/\d{1,2}/\d{1,2})\s*[（(].+[）)]")]
+    // \s* で日付と括弧の間のスペース有無に対応、[^）)]+ で閉じ括弧までの貪欲マッチを防止
+    [GeneratedRegex(@"^(\d{4}/\d{1,2}/\d{1,2})\s*[（(][^）)]+[）)]")]
     private static partial Regex DateLineRegex();
 
     // お支払い行パターン（スペース区切り・タブ区切りどちらも対応）
