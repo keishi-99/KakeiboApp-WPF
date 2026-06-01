@@ -38,7 +38,7 @@ public partial class TransactionsViewModel : ObservableObject
 
     // EDYインポートダイアログ用
     [ObservableProperty] private bool _showEdyDialog;
-    public EdyImportViewModel EdyImport { get; } = new();
+    public EdyImportViewModel EdyImport { get; }
 
     // ダイアログ用
     [ObservableProperty] private bool      _showDialog;
@@ -50,7 +50,11 @@ public partial class TransactionsViewModel : ObservableObject
     [ObservableProperty] private Category? _formCategory;
     [ObservableProperty] private string    _formMemo     = "";
 
-    public TransactionsViewModel(DatabaseService db) => _db = db;
+    public TransactionsViewModel(DatabaseService db)
+    {
+        _db = db;
+        EdyImport = new EdyImportViewModel(db);
+    }
 
     public void Load()
     {
@@ -213,6 +217,7 @@ public partial class TransactionsViewModel : ObservableObject
     [RelayCommand]
     private void ImportEdy()
     {
+        EdyImport.LoadCategories();
         EdyImport.PasteText = "";
         ShowEdyDialog = true;
     }
@@ -233,9 +238,8 @@ public partial class TransactionsViewModel : ObservableObject
                 System.Windows.MessageBoxImage.Warning);
             return;
         }
-        var catId  = _db.GetOrCreateUnclassifiedCategory("expense");
-        var dbRows = rows.Select(r => (r.date, r.amount, r.type, catId, r.memo)).ToList();
-        var (inserted, skipped) = _db.BulkInsertWithDuplicateCheck(dbRows);
+        // 各行のカテゴリID（DataGrid で編集済み）を使って一括登録
+        var (inserted, skipped) = _db.BulkInsertWithDuplicateCheck(rows);
         ShowEdyDialog = false;
 
         // インポートされた最初の取引の月へ遷移
@@ -248,8 +252,8 @@ public partial class TransactionsViewModel : ObservableObject
         else Load();
 
         var msg = skipped > 0
-            ? $"{inserted} 件をインポートしました（{skipped} 件は重複のためスキップ）。\nカテゴリは「未分類」として登録されています。"
-            : $"{inserted} 件をインポートしました。\nカテゴリは「未分類」として登録されています。";
+            ? $"{inserted} 件をインポートしました（{skipped} 件は重複のためスキップ）。"
+            : $"{inserted} 件をインポートしました。";
         System.Windows.MessageBox.Show(
             msg,
             "インポート完了",
