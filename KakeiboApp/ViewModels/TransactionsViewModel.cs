@@ -61,9 +61,12 @@ public partial class TransactionsViewModel : ObservableObject
 
     public void Load()
     {
-        _allCategories      = _db.GetCategories();
-        AllPaymentMethods   = _db.GetPaymentMethods();
-        _allTransactions    = _db.GetTransactions(Year, Month);
+        _allCategories = _db.GetCategories();
+        // 先頭に「未設定」ダミーを挿入して ComboBox から null に戻せるようにする
+        var pms = _db.GetPaymentMethods();
+        pms.Insert(0, new PaymentMethod { Id = 0, Name = "未設定" });
+        AllPaymentMethods  = pms;
+        _allTransactions   = _db.GetTransactions(Year, Month);
         UpdateSummary();
         ApplyFilter();
         UpdateFilteredCategories();
@@ -169,7 +172,8 @@ public partial class TransactionsViewModel : ObservableObject
 
         var dateStr = FormDate.Value.ToString("yyyy-MM-dd");
         var memo = string.IsNullOrWhiteSpace(FormMemo) ? null : FormMemo.Trim();
-        var pmId = FormPaymentMethod?.Id;
+        // Id=0 は「未設定」ダミーなので null として扱う
+        var pmId = FormPaymentMethod is { Id: > 0 } pm ? pm.Id : (int?)null;
         if (IsEditing && EditingId.HasValue)
             _db.UpdateTransaction(EditingId.Value, dateStr, amount, FormType, FormCategory.Id, memo, pmId);
         else
@@ -189,7 +193,7 @@ public partial class TransactionsViewModel : ObservableObject
         _db.CreateTransaction(
             FormDate.Value.ToString("yyyy-MM-dd"), amount, FormType, FormCategory.Id,
             string.IsNullOrWhiteSpace(FormMemo) ? null : FormMemo.Trim(),
-            FormPaymentMethod?.Id
+            FormPaymentMethod is { Id: > 0 } pmSaC ? pmSaC.Id : (int?)null
         );
 
         // 金額とメモだけリセット。日付・種別・カテゴリは継続入力用に保持

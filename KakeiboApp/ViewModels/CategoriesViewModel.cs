@@ -133,7 +133,18 @@ public partial class CategoriesViewModel : ObservableObject
     private void AddPaymentMethod()
     {
         if (string.IsNullOrWhiteSpace(FormPaymentMethodName)) return;
-        _db.CreatePaymentMethod(FormPaymentMethodName.Trim());
+        var trimmedName = FormPaymentMethodName.Trim();
+        // 同名の支払い方法が既に存在する場合は重複登録を拒否する
+        if (PaymentMethods.Any(p => string.Equals(p.Name, trimmedName, StringComparison.OrdinalIgnoreCase)))
+        {
+            MessageBox.Show(
+                "既に同じ名前の支払い方法が登録されています。",
+                "入力エラー",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+            return;
+        }
+        _db.CreatePaymentMethod(trimmedName);
         FormPaymentMethodName = "";
         PaymentMethods = new ObservableCollection<PaymentMethod>(_db.GetPaymentMethods());
     }

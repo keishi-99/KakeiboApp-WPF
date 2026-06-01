@@ -113,21 +113,32 @@ public class DatabaseService
 
     private static void SeedDefaultPaymentMethods(SqliteConnection conn)
     {
-        // 1件も存在しない場合のみシードする
+        // settings テーブルのフラグで「シード済み」かを管理する
+        // COUNT = 0 チェックだけでは「全削除 → 再起動」時に意図せず再シードされてしまうため
+        using var checkSetting = conn.CreateCommand();
+        checkSetting.CommandText = "SELECT COUNT(*) FROM settings WHERE key = 'payment_methods_seeded'";
+        if ((long)(checkSetting.ExecuteScalar() ?? 0L) > 0) return;
+
         using var check = conn.CreateCommand();
         check.CommandText = "SELECT COUNT(*) FROM payment_methods";
         var count = (long)(check.ExecuteScalar() ?? 0L);
-        if (count > 0) return;
-
-        var defaults = new[] { "現金", "EDY", "クレジットカード" };
-        using var ins = conn.CreateCommand();
-        ins.CommandText = "INSERT INTO payment_methods (name) VALUES (@n)";
-        var pName = ins.Parameters.Add("@n", SqliteType.Text);
-        foreach (var name in defaults)
+        if (count == 0)
         {
-            pName.Value = name;
-            ins.ExecuteNonQuery();
+            var defaults = new[] { "現金", "EDY", "クレジットカード" };
+            using var ins = conn.CreateCommand();
+            ins.CommandText = "INSERT INTO payment_methods (name) VALUES (@n)";
+            var pName = ins.Parameters.Add("@n", SqliteType.Text);
+            foreach (var name in defaults)
+            {
+                pName.Value = name;
+                ins.ExecuteNonQuery();
+            }
         }
+
+        // シード済みフラグを記録（初回のみ）
+        using var setSetting = conn.CreateCommand();
+        setSetting.CommandText = "INSERT INTO settings (key, value) VALUES ('payment_methods_seeded', 'true')";
+        setSetting.ExecuteNonQuery();
     }
 
     private void SeedDefaultCategories(SqliteConnection conn)
@@ -191,10 +202,21 @@ public class DatabaseService
     {
         using var conn = CreateConnection();
         conn.Open();
-        using var cmd = conn.CreateCommand();
-        cmd.CommandText = "DELETE FROM payment_methods WHERE id = @id";
-        cmd.Parameters.AddWithValue("@id", id);
-        cmd.ExecuteNonQuery();
+        // 参照している取引の payment_method_id を先に NULL にしてから削除する（孤立参照を防ぐ）
+        using var tx = conn.BeginTransaction();
+        using var cmdUpdate = conn.CreateCommand();
+        cmdUpdate.Transaction = tx;
+        cmdUpdate.CommandText = "UPDATE transactions SET payment_method_id = NULL WHERE payment_method_id = @id";
+        cmdUpdate.Parameters.AddWithValue("@id", id);
+        cmdUpdate.ExecuteNonQuery();
+
+        using var cmdDelete = conn.CreateCommand();
+        cmdDelete.Transaction = tx;
+        cmdDelete.CommandText = "DELETE FROM payment_methods WHERE id = @id";
+        cmdDelete.Parameters.AddWithValue("@id", id);
+        cmdDelete.ExecuteNonQuery();
+
+        tx.Commit();
     }
 
     // ─── カテゴリ ────────────────────────────────────────────
@@ -704,7 +726,7 @@ public class DatabaseService
 
         using var checkCmd = conn.CreateCommand();
         checkCmd.Transaction = tx;
-        // memo の NULL 一致には IS を使用（= では NULL 同士がマッチしないため）
+        // memo の NULL 一致を考慮した判定（= では NULL 同士がマッチしないため）
         checkCmd.CommandText = @"
             SELECT COUNT(*) FROM transactions
             WHERE date = @d AND amount = @a AND type = @t
