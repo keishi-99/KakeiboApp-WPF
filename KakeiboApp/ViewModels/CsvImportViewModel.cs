@@ -85,6 +85,16 @@ public partial class CsvImportViewModel : ObservableObject
     [RelayCommand]
     private void BuildPreview()
     {
+        // 必須列が未選択の場合はエラーを表示して中断
+        if (string.IsNullOrEmpty(DateColumn) || string.IsNullOrEmpty(AmountColumn))
+        {
+            System.Windows.MessageBox.Show(
+                "日付列と金額列をマッピングしてください。",
+                "入力エラー",
+                System.Windows.MessageBoxButton.OK,
+                System.Windows.MessageBoxImage.Error);
+            return;
+        }
         var parsed          = ParseRawRows();
         var defaultCategory = AvailableCategories.FirstOrDefault();
         EditableRows = new ObservableCollection<CsvEditableRow>(
@@ -150,11 +160,11 @@ public partial class CsvImportViewModel : ObservableObject
 
     // Step2 での編集結果を返す（TransactionsViewModel.ExecuteCsvImport() から呼ぶ）
     // 日付は ParseDate で自動正規化（"2026/02/28" 等も yyyy-MM-dd に統一）
-    // 金額はカンマ除去してパース（"1,240" 等の入力揺れに対応）
+    // 金額は TryParseAmount で通貨記号・カンマ等の入力揺れに対応
     public List<(string date, int amount, string type, int categoryId, string? memo)> GetImportRows()
         => EditableRows.Select(r => (
             ParseDate(r.Date) ?? r.Date,
-            int.TryParse(r.Amount?.Replace(",", "").Trim(), out var amt) ? amt : 0,
+            TryParseAmount(r.Amount ?? "", out var amt) ? amt : 0,
             ImportType,
             r.CategoryId,
             string.IsNullOrWhiteSpace(r.Memo) ? null : (string?)r.Memo

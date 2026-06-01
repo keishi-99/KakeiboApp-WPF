@@ -122,11 +122,11 @@ public partial class EdyImportViewModel : ObservableObject
 
     public List<(string date, int amount, string type, int categoryId, string? memo)> GetImportRows()
         // 日付は CsvImportViewModel.ParseDate で自動正規化（"2026/02/28" 等も yyyy-MM-dd に統一）
-        // 金額はカンマ除去してパース（"1,240" 等の入力揺れに対応）
+        // 金額は CsvImportViewModel.TryParseAmount で通貨記号・カンマ等の入力揺れに対応
         // いずれも変換失敗は空文字/0 → インポート前バリデーションで検出される
         => PreviewRows.Select(r => (
             CsvImportViewModel.ParseDate(r.Date) ?? r.Date,
-            int.TryParse(r.Amount?.Replace(",", "").Trim(), out var amt) ? amt : 0,
+            CsvImportViewModel.TryParseAmount(r.Amount ?? "", out var amt) ? amt : 0,
             "expense",
             r.CategoryId,
             (string?)r.Memo
