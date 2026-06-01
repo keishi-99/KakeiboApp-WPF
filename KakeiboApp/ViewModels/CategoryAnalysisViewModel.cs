@@ -37,13 +37,16 @@ public partial class CategoryAnalysisViewModel : ObservableObject
     [ObservableProperty] private ISeries[] _incomePieSeries  = [];
 
     // 年間グラフ
-    [ObservableProperty] private ISeries[]             _annualExpensePieSeries     = [];
-    [ObservableProperty] private ISeries[]             _annualIncomePieSeries      = [];
-    [ObservableProperty] private ISeries[]             _annualExpenseStackedSeries = [];
-    [ObservableProperty] private ISeries[]             _annualIncomeStackedSeries  = [];
+    [ObservableProperty] private ISeries[]          _annualExpensePieSeries     = [];
+    [ObservableProperty] private ISeries[]          _annualIncomePieSeries      = [];
+    [ObservableProperty] private ISeries[]          _annualExpenseStackedSeries = [];
+    [ObservableProperty] private ISeries[]          _annualIncomeStackedSeries  = [];
+    // 棒グラフの横軸ラベル（支出・収入でチャートを共有すると Axis の内部状態が競合するため独立インスタンスにする）
+    [ObservableProperty] private ICartesianAxis[]   _annualExpenseXAxis         = CreateMonthAxis();
+    [ObservableProperty] private ICartesianAxis[]   _annualIncomeXAxis          = CreateMonthAxis();
 
-    // 棒グラフの横軸ラベル（1月〜12月）
-    public static ICartesianAxis[] MonthAxis { get; } =
+    // 1月〜12月のラベルを持つ Axis インスタンスを生成する
+    private static ICartesianAxis[] CreateMonthAxis() =>
     [
         new Axis
         {
