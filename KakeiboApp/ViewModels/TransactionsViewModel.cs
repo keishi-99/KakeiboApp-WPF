@@ -34,7 +34,7 @@ public partial class TransactionsViewModel : ObservableObject
 
     // CSVインポートダイアログ用
     [ObservableProperty] private bool _showCsvDialog;
-    public CsvImportViewModel CsvImport { get; } = new();
+    public CsvImportViewModel CsvImport { get; }
 
     // EDYインポートダイアログ用
     [ObservableProperty] private bool _showEdyDialog;
@@ -53,6 +53,7 @@ public partial class TransactionsViewModel : ObservableObject
     public TransactionsViewModel(DatabaseService db)
     {
         _db = db;
+        CsvImport = new CsvImportViewModel(db);
         EdyImport = new EdyImportViewModel(db);
     }
 
@@ -207,6 +208,7 @@ public partial class TransactionsViewModel : ObservableObject
             DefaultExt = ".csv",
         };
         if (dlg.ShowDialog() != true) return;
+        CsvImport.LoadCategories();
         CsvImport.Load(dlg.FileName);
         ShowCsvDialog = true;
     }
@@ -288,19 +290,39 @@ public partial class TransactionsViewModel : ObservableObject
         if (rows.Count == 0)
         {
             System.Windows.MessageBox.Show(
-                "インポートできるデータがありませんでした。\n列マッピングと金額のパース実装を確認してください。",
+                "インポートできるデータがありませんでした。\n列マッピングを確認してください。",
                 "インポート",
                 System.Windows.MessageBoxButton.OK,
                 System.Windows.MessageBoxImage.Warning);
             return;
         }
-        var catId  = _db.GetOrCreateUnclassifiedCategory(CsvImport.ImportType);
-        var dbRows = rows.Select(r => (r.date, r.amount, r.type, catId, r.memo)).ToList();
-        var count  = _db.BulkInsertTransactions(dbRows);
+
+        // 各行の入力内容を検証（日付フォーマット・金額・カテゴリ選択）
+        var hasInvalidRow = rows.Any(r =>
+            string.IsNullOrWhiteSpace(r.date) ||
+            !DateTime.TryParseExact(r.date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _) ||
+            r.amount <= 0 ||
+            r.categoryId <= 0);
+
+        if (hasInvalidRow)
+        {
+            System.Windows.MessageBox.Show(
+                "無効な入力が含まれています。以下の点を確認してください：\n" +
+                "・日付が「YYYY-MM-DD」形式であること\n" +
+                "・金額が1以上の整数であること\n" +
+                "・カテゴリがすべて選択されていること",
+                "入力エラー",
+                System.Windows.MessageBoxButton.OK,
+                System.Windows.MessageBoxImage.Error);
+            return;
+        }
+
+        // 各行のカテゴリID（DataGrid で編集済み）を使って一括登録
+        var count = _db.BulkInsertTransactions(rows);
         ShowCsvDialog = false;
 
         // 同一月の場合は SelectedMonth を変えても OnSelectedMonthChanged が発火しないため明示的に Load
-        if (rows.Count > 0 && DateTime.TryParse(rows[0].date, CultureInfo.InvariantCulture, DateTimeStyles.None, out var dt))
+        if (DateTime.TryParse(rows[0].date, CultureInfo.InvariantCulture, DateTimeStyles.None, out var dt))
         {
             var newMonth = new DateTime(dt.Year, dt.Month, 1);
             if (SelectedMonth == newMonth) Load();
@@ -309,7 +331,7 @@ public partial class TransactionsViewModel : ObservableObject
         else Load();
 
         System.Windows.MessageBox.Show(
-            $"{count} 件をインポートしました。カテゴリは「未分類」として登録されています。",
+            $"{count} 件をインポートしました。",
             "インポート完了",
             System.Windows.MessageBoxButton.OK,
             System.Windows.MessageBoxImage.Information);
