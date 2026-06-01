@@ -55,8 +55,11 @@ public partial class CsvImportViewModel : ObservableObject
     // ダイアログを開く前に呼ぶ。全カテゴリ・支払い方法をロードする
     public void LoadCategories()
     {
-        _allCategories   = _db.GetCategories();
-        PaymentMethods   = _db.GetPaymentMethods();
+        _allCategories = _db.GetCategories();
+        // 先頭に「未設定」ダミーを挿入して ComboBox から null に戻せるようにする
+        var pms = _db.GetPaymentMethods();
+        pms.Insert(0, new PaymentMethod { Id = 0, Name = "未設定" });
+        PaymentMethods = pms;
         UpdateAvailableCategories();
     }
 
@@ -181,7 +184,7 @@ public partial class CsvImportViewModel : ObservableObject
             ImportType,
             r.CategoryId,
             string.IsNullOrWhiteSpace(r.Memo) ? null : (string?)r.Memo,
-            (int?)SelectedPaymentMethod?.Id
+            SelectedPaymentMethod is { Id: > 0 } pm ? pm.Id : (int?)null
         )).ToList();
 
     public static string? ParseDate(string? raw)

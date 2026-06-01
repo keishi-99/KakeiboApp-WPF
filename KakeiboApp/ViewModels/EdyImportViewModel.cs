@@ -49,7 +49,10 @@ public partial class EdyImportViewModel : ObservableObject
     public void LoadCategories()
     {
         ExpenseCategories = _db.GetCategories().Where(c => c.Type == "expense").ToList();
-        PaymentMethods    = _db.GetPaymentMethods();
+        // 先頭に「未設定」ダミーを挿入して ComboBox から null に戻せるようにする
+        var pms = _db.GetPaymentMethods();
+        pms.Insert(0, new PaymentMethod { Id = 0, Name = "未設定" });
+        PaymentMethods = pms;
     }
 
     partial void OnPasteTextChanged(string value) => Parse();
@@ -136,6 +139,6 @@ public partial class EdyImportViewModel : ObservableObject
             "expense",
             r.CategoryId,
             (string?)r.Memo,
-            (int?)r.PaymentMethod?.Id
+            r.PaymentMethod is { Id: > 0 } pm ? pm.Id : (int?)null
         )).ToList();
 }
