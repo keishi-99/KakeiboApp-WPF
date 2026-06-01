@@ -121,10 +121,12 @@ public partial class EdyImportViewModel : ObservableObject
     }
 
     public List<(string date, int amount, string type, int categoryId, string? memo)> GetImportRows()
-        // Amount パース失敗時は 0 を返す（インポート前バリデーションで検出される）
+        // 日付はTryParseで自動正規化（"2026/2/28"等もyyyy-MM-ddに統一）
+        // 金額はカンマ除去してからパース（"1,240"等の入力揺れに対応）
+        // いずれも変換失敗は空文字/0 → インポート前バリデーションで検出される
         => PreviewRows.Select(r => (
-            r.Date,
-            int.TryParse(r.Amount, out var amt) ? amt : 0,
+            DateTime.TryParse(r.Date, CultureInfo.InvariantCulture, DateTimeStyles.None, out var dt) ? dt.ToString("yyyy-MM-dd") : r.Date,
+            int.TryParse(r.Amount?.Replace(",", "").Trim(), out var amt) ? amt : 0,
             "expense",
             r.CategoryId,
             (string?)r.Memo
