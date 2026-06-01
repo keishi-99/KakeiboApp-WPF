@@ -108,8 +108,9 @@ public partial class CategoryAnalysisViewModel : ObservableObject
                 foreach (var (month, _, _, total) in g)
                 {
                     // DB から取得した月番号が 1〜12 の範囲外の場合は IndexOutOfRangeException を防ぐ
+                    // 同名カテゴリが複数ある場合も正しく合算されるよう += を使う
                     if (month >= 1 && month <= 12)
-                        monthly[month - 1] = total;
+                        monthly[month - 1] += total;
                 }
                 SKColor.TryParse(g.First().color, out var color);
                 return (ISeries)new StackedColumnSeries<double>
