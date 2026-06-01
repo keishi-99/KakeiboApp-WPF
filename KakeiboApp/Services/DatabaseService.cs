@@ -726,11 +726,11 @@ public class DatabaseService
 
         using var checkCmd = conn.CreateCommand();
         checkCmd.Transaction = tx;
-        // memo の NULL 一致を考慮した判定（= では NULL 同士がマッチしないため）
+        // SQLite の IS 演算子は NULL 安全な等価比較（IS NOT DISTINCT FROM 相当）のため簡潔に書ける
         checkCmd.CommandText = @"
             SELECT COUNT(*) FROM transactions
             WHERE date = @d AND amount = @a AND type = @t
-              AND (memo = @m OR (memo IS NULL AND @m IS NULL))";
+              AND memo IS @m";
         var ckD = checkCmd.Parameters.Add("@d", SqliteType.Text);
         var ckA = checkCmd.Parameters.Add("@a", SqliteType.Integer);
         var ckT = checkCmd.Parameters.Add("@t", SqliteType.Text);

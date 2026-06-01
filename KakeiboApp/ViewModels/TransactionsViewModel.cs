@@ -148,9 +148,8 @@ public partial class TransactionsViewModel : ObservableObject
         FormAmount          = t.Amount.ToString();
         FormType            = t.Type;
         FormMemo            = t.Memo ?? "";
-        FormPaymentMethod   = t.PaymentMethodId.HasValue
-            ? AllPaymentMethods.FirstOrDefault(p => p.Id == t.PaymentMethodId)
-            : null;
+        // PaymentMethodId が null の場合は Id=0「未設定」ダミーを選択して ComboBox に表示する
+        FormPaymentMethod = AllPaymentMethods.FirstOrDefault(p => p.Id == (t.PaymentMethodId ?? 0));
         UpdateFilteredCategories();
         FormCategory = FilteredCategories.FirstOrDefault(c => c.Id == t.CategoryId);
         ShowDialog   = true;

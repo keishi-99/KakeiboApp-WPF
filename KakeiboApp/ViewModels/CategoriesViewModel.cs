@@ -134,6 +134,16 @@ public partial class CategoriesViewModel : ObservableObject
     {
         if (string.IsNullOrWhiteSpace(FormPaymentMethodName)) return;
         var trimmedName = FormPaymentMethodName.Trim();
+        // 「未設定」はシステム予約名（ダミー項目）のため登録を拒否する
+        if (string.Equals(trimmedName, "未設定", StringComparison.OrdinalIgnoreCase))
+        {
+            MessageBox.Show(
+                "「未設定」はシステム予約名のため登録できません。",
+                "入力エラー",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+            return;
+        }
         // 同名の支払い方法が既に存在する場合は重複登録を拒否する
         if (PaymentMethods.Any(p => string.Equals(p.Name, trimmedName, StringComparison.OrdinalIgnoreCase)))
         {
