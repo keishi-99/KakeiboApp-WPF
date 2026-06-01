@@ -190,8 +190,9 @@ public partial class CsvImportViewModel : ObservableObject
         return null;
     }
 
-    public static bool TryParseAmount(string raw, out int result)
+    public static bool TryParseAmount(string? raw, out int result)
     {
+        if (string.IsNullOrWhiteSpace(raw)) { result = 0; return false; }
         var cleaned = raw.Trim().Replace(",", "").Replace("￥", "").Replace("¥", "");
         if (double.TryParse(cleaned, NumberStyles.Any, CultureInfo.InvariantCulture, out var val))
         {
