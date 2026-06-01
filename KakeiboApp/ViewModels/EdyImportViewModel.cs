@@ -18,15 +18,17 @@ public partial class EdyImportViewModel : ObservableObject
 
     public int RowCount => PreviewRows.Count;
 
-    // 日付行パターン: "2026/2/28(土)" "2026/2/28（土）"
-    [GeneratedRegex(@"^(\d{4}/\d{1,2}/\d{1,2})[（(].+[）)]")]
+    // 日付行パターン: "2026/2/28(土)" "2026/2/28（土）" "2026/2/28 (土)"
+    // \s* で日付と括弧の間のスペース有無に対応
+    [GeneratedRegex(@"^(\d{4}/\d{1,2}/\d{1,2})\s*[（(].+[）)]")]
     private static partial Regex DateLineRegex();
 
     // お支払い行パターン（スペース区切り・タブ区切りどちらも対応）
+    // グループ1: 時刻, グループ2: 店名, グループ3: 金額
     // 例: "15:06    すき家    お支払い        -1,240円"
     //     "19:06    ダイレックス 蓑原店    お支払い        -900円"
     // チャージ行は "お支払い" を含まないため自然に除外される
-    [GeneratedRegex(@"^\d{1,2}:\d{2}\s+(.+?)\s+お支払い\s+.*?(-?\d[\d,]*)円\s*$")]
+    [GeneratedRegex(@"^(\d{1,2}:\d{2})\s+(.+?)\s+お支払い\s+.*?(-?\d[\d,]*)円\s*$")]
     private static partial Regex PaymentLineRegex();
 
     partial void OnPasteTextChanged(string value) => Parse();
@@ -63,20 +65,24 @@ public partial class EdyImportViewModel : ObservableObject
 
             if (currentDate == null) continue;
 
-            // お支払い行の判定（チャージ・ヘッダー等は "お支払い" を含まないためスキップ）
+            // "お支払い" を含まない行（チャージ・ヘッダー等）を正規表現より前に高速除外
+            if (!line.Contains("お支払い")) continue;
+
             var payMatch = PaymentLineRegex().Match(line.Trim());
             if (!payMatch.Success) continue;
 
-            var storeName = payMatch.Groups[1].Value.Trim();
+            var time      = payMatch.Groups[1].Value;
+            var storeName = payMatch.Groups[2].Value.Trim();
             // TrimStart('-') で符号を除いてからパース（Math.Abs による OverflowException を回避）
-            var amountStr = payMatch.Groups[2].Value.Replace(",", "").TrimStart('-');
+            var amountStr = payMatch.Groups[3].Value.Replace(",", "").TrimStart('-');
             if (!int.TryParse(amountStr, out var amount)) continue;
             if (amount <= 0) continue;
 
             result.Add(new EdyPreviewRow
             {
                 Date      = currentDate,
-                StoreName = storeName,
+                // 時刻を付与して同日・同額・同店舗の複数決済が重複と誤判定されるのを防ぐ
+                StoreName = $"{storeName} ({time})",
                 Amount    = amount,
             });
         }
