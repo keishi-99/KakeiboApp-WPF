@@ -65,12 +65,32 @@ public class DatabaseService
                 category_id INTEGER,
                 amount INTEGER NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS payment_methods (
+                id   INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL
+            );
             CREATE INDEX IF NOT EXISTS idx_transactions_lookup
                 ON transactions(date, amount, type);
         ";
         cmd.ExecuteNonQuery();
         SeedDefaultCategories(conn);
+        SeedDefaultPaymentMethods(conn);
         MigrateSortOrder(conn);
+        MigratePaymentMethodColumn(conn);
+    }
+
+    private static void MigratePaymentMethodColumn(SqliteConnection conn)
+    {
+        // transactions テーブルに payment_method_id 列が未存在なら追加する
+        using var check = conn.CreateCommand();
+        check.CommandText = "SELECT COUNT(*) FROM pragma_table_info('transactions') WHERE name='payment_method_id'";
+        var exists = (long)(check.ExecuteScalar() ?? 0L) > 0;
+        if (!exists)
+        {
+            using var alter = conn.CreateCommand();
+            alter.CommandText = "ALTER TABLE transactions ADD COLUMN payment_method_id INTEGER";
+            alter.ExecuteNonQuery();
+        }
     }
 
     private static void MigrateSortOrder(SqliteConnection conn)
@@ -89,6 +109,36 @@ public class DatabaseService
             init.CommandText = "UPDATE categories SET sort_order = id WHERE sort_order = 0";
             init.ExecuteNonQuery();
         }
+    }
+
+    private static void SeedDefaultPaymentMethods(SqliteConnection conn)
+    {
+        // settings テーブルのフラグで「シード済み」かを管理する
+        // COUNT = 0 チェックだけでは「全削除 → 再起動」時に意図せず再シードされてしまうため
+        using var checkSetting = conn.CreateCommand();
+        checkSetting.CommandText = "SELECT COUNT(*) FROM settings WHERE key = 'payment_methods_seeded'";
+        if ((long)(checkSetting.ExecuteScalar() ?? 0L) > 0) return;
+
+        using var check = conn.CreateCommand();
+        check.CommandText = "SELECT COUNT(*) FROM payment_methods";
+        var count = (long)(check.ExecuteScalar() ?? 0L);
+        if (count == 0)
+        {
+            var defaults = new[] { "現金", "EDY", "クレジットカード" };
+            using var ins = conn.CreateCommand();
+            ins.CommandText = "INSERT INTO payment_methods (name) VALUES (@n)";
+            var pName = ins.Parameters.Add("@n", SqliteType.Text);
+            foreach (var name in defaults)
+            {
+                pName.Value = name;
+                ins.ExecuteNonQuery();
+            }
+        }
+
+        // シード済みフラグを記録（初回のみ）
+        using var setSetting = conn.CreateCommand();
+        setSetting.CommandText = "INSERT INTO settings (key, value) VALUES ('payment_methods_seeded', 'true')";
+        setSetting.ExecuteNonQuery();
     }
 
     private void SeedDefaultCategories(SqliteConnection conn)
@@ -121,6 +171,52 @@ public class DatabaseService
             pColor.Value = color;
             ins.ExecuteNonQuery();
         }
+    }
+
+    // ─── 支払い方法 ──────────────────────────────────────────────
+
+    public List<PaymentMethod> GetPaymentMethods()
+    {
+        var list = new List<PaymentMethod>();
+        using var conn = CreateConnection();
+        conn.Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT id, name FROM payment_methods ORDER BY id";
+        using var reader = cmd.ExecuteReader();
+        while (reader.Read())
+            list.Add(new PaymentMethod { Id = reader.GetInt32(0), Name = reader.GetString(1) });
+        return list;
+    }
+
+    public void CreatePaymentMethod(string name)
+    {
+        using var conn = CreateConnection();
+        conn.Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "INSERT INTO payment_methods (name) VALUES (@n)";
+        cmd.Parameters.AddWithValue("@n", name);
+        cmd.ExecuteNonQuery();
+    }
+
+    public void DeletePaymentMethod(int id)
+    {
+        using var conn = CreateConnection();
+        conn.Open();
+        // 参照している取引の payment_method_id を先に NULL にしてから削除する（孤立参照を防ぐ）
+        using var tx = conn.BeginTransaction();
+        using var cmdUpdate = conn.CreateCommand();
+        cmdUpdate.Transaction = tx;
+        cmdUpdate.CommandText = "UPDATE transactions SET payment_method_id = NULL WHERE payment_method_id = @id";
+        cmdUpdate.Parameters.AddWithValue("@id", id);
+        cmdUpdate.ExecuteNonQuery();
+
+        using var cmdDelete = conn.CreateCommand();
+        cmdDelete.Transaction = tx;
+        cmdDelete.CommandText = "DELETE FROM payment_methods WHERE id = @id";
+        cmdDelete.Parameters.AddWithValue("@id", id);
+        cmdDelete.ExecuteNonQuery();
+
+        tx.Commit();
     }
 
     // ─── カテゴリ ────────────────────────────────────────────
@@ -210,9 +306,11 @@ public class DatabaseService
         cmd.CommandText = @"
             SELECT t.id, t.date, t.amount, t.type, t.category_id,
                    t.memo, t.recurring_id, t.created_at,
-                   c.name, c.color
+                   c.name, c.color,
+                   t.payment_method_id, p.name AS payment_method_name
             FROM transactions t
             JOIN categories c ON t.category_id = c.id
+            LEFT JOIN payment_methods p ON t.payment_method_id = p.id
             WHERE strftime('%Y-%m', t.date) = @ym
             ORDER BY t.date DESC, t.id DESC";
         cmd.Parameters.AddWithValue("@ym", ym);
@@ -220,16 +318,18 @@ public class DatabaseService
         while (r.Read())
             list.Add(new Transaction
             {
-                Id            = r.GetInt32(0),
-                Date          = r.GetString(1),
-                Amount        = r.GetInt32(2),
-                Type          = r.GetString(3),
-                CategoryId    = r.GetInt32(4),
-                Memo          = r.IsDBNull(5) ? null : r.GetString(5),
-                RecurringId   = r.IsDBNull(6) ? null : r.GetInt32(6),
-                CreatedAt     = r.GetString(7),
-                CategoryName  = r.GetString(8),
-                CategoryColor = r.GetString(9),
+                Id                = r.GetInt32(0),
+                Date              = r.GetString(1),
+                Amount            = r.GetInt32(2),
+                Type              = r.GetString(3),
+                CategoryId        = r.GetInt32(4),
+                Memo              = r.IsDBNull(5) ? null : r.GetString(5),
+                RecurringId       = r.IsDBNull(6) ? null : r.GetInt32(6),
+                CreatedAt         = r.GetString(7),
+                CategoryName      = r.GetString(8),
+                CategoryColor     = r.GetString(9),
+                PaymentMethodId   = r.IsDBNull(10) ? null : r.GetInt32(10),
+                PaymentMethodName = r.IsDBNull(11) ? null : r.GetString(11),
             });
         return list;
     }
@@ -243,9 +343,11 @@ public class DatabaseService
         cmd.CommandText = @"
             SELECT t.id, t.date, t.amount, t.type, t.category_id,
                    t.memo, t.recurring_id, t.created_at,
-                   c.name, c.color
+                   c.name, c.color,
+                   t.payment_method_id, p.name AS payment_method_name
             FROM transactions t
             JOIN categories c ON t.category_id = c.id
+            LEFT JOIN payment_methods p ON t.payment_method_id = p.id
             ORDER BY t.date DESC, t.id DESC
             LIMIT @limit";
         cmd.Parameters.AddWithValue("@limit", limit);
@@ -253,45 +355,49 @@ public class DatabaseService
         while (r.Read())
             list.Add(new Transaction
             {
-                Id            = r.GetInt32(0),
-                Date          = r.GetString(1),
-                Amount        = r.GetInt32(2),
-                Type          = r.GetString(3),
-                CategoryId    = r.GetInt32(4),
-                Memo          = r.IsDBNull(5) ? null : r.GetString(5),
-                RecurringId   = r.IsDBNull(6) ? null : r.GetInt32(6),
-                CreatedAt     = r.GetString(7),
-                CategoryName  = r.GetString(8),
-                CategoryColor = r.GetString(9),
+                Id                = r.GetInt32(0),
+                Date              = r.GetString(1),
+                Amount            = r.GetInt32(2),
+                Type              = r.GetString(3),
+                CategoryId        = r.GetInt32(4),
+                Memo              = r.IsDBNull(5) ? null : r.GetString(5),
+                RecurringId       = r.IsDBNull(6) ? null : r.GetInt32(6),
+                CreatedAt         = r.GetString(7),
+                CategoryName      = r.GetString(8),
+                CategoryColor     = r.GetString(9),
+                PaymentMethodId   = r.IsDBNull(10) ? null : r.GetInt32(10),
+                PaymentMethodName = r.IsDBNull(11) ? null : r.GetString(11),
             });
         return list;
     }
 
-    public void CreateTransaction(string date, int amount, string type, int categoryId, string? memo)
+    public void CreateTransaction(string date, int amount, string type, int categoryId, string? memo, int? paymentMethodId = null)
     {
         using var conn = CreateConnection();
         conn.Open();
         using var cmd = conn.CreateCommand();
-        cmd.CommandText = "INSERT INTO transactions (date, amount, type, category_id, memo) VALUES (@d,@a,@t,@c,@m)";
-        cmd.Parameters.AddWithValue("@d", date);
-        cmd.Parameters.AddWithValue("@a", amount);
-        cmd.Parameters.AddWithValue("@t", type);
-        cmd.Parameters.AddWithValue("@c", categoryId);
-        cmd.Parameters.AddWithValue("@m", (object?)memo ?? DBNull.Value);
+        cmd.CommandText = "INSERT INTO transactions (date, amount, type, category_id, memo, payment_method_id) VALUES (@d,@a,@t,@c,@m,@pm)";
+        cmd.Parameters.AddWithValue("@d",  date);
+        cmd.Parameters.AddWithValue("@a",  amount);
+        cmd.Parameters.AddWithValue("@t",  type);
+        cmd.Parameters.AddWithValue("@c",  categoryId);
+        cmd.Parameters.AddWithValue("@m",  (object?)memo ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("@pm", (object?)paymentMethodId ?? DBNull.Value);
         cmd.ExecuteNonQuery();
     }
 
-    public void UpdateTransaction(int id, string date, int amount, string type, int categoryId, string? memo)
+    public void UpdateTransaction(int id, string date, int amount, string type, int categoryId, string? memo, int? paymentMethodId = null)
     {
         using var conn = CreateConnection();
         conn.Open();
         using var cmd = conn.CreateCommand();
-        cmd.CommandText = "UPDATE transactions SET date=@d, amount=@a, type=@t, category_id=@c, memo=@m WHERE id=@id";
-        cmd.Parameters.AddWithValue("@d", date);
-        cmd.Parameters.AddWithValue("@a", amount);
-        cmd.Parameters.AddWithValue("@t", type);
-        cmd.Parameters.AddWithValue("@c", categoryId);
-        cmd.Parameters.AddWithValue("@m", (object?)memo ?? DBNull.Value);
+        cmd.CommandText = "UPDATE transactions SET date=@d, amount=@a, type=@t, category_id=@c, memo=@m, payment_method_id=@pm WHERE id=@id";
+        cmd.Parameters.AddWithValue("@d",  date);
+        cmd.Parameters.AddWithValue("@a",  amount);
+        cmd.Parameters.AddWithValue("@t",  type);
+        cmd.Parameters.AddWithValue("@c",  categoryId);
+        cmd.Parameters.AddWithValue("@m",  (object?)memo ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("@pm", (object?)paymentMethodId ?? DBNull.Value);
         cmd.Parameters.AddWithValue("@id", id);
         cmd.ExecuteNonQuery();
     }
@@ -610,9 +716,9 @@ public class DatabaseService
     }
 
     // SQLiteトランザクションでまとめてINSERT（件数を返す）
-    // skipDuplicates=true のとき: 同日・同額・同メモの重複行をスキップし (挿入数, スキップ数) を返す
+    // 同日・同額・同メモの重複行をスキップし (挿入数, スキップ数) を返す
     public (int inserted, int skipped) BulkInsertWithDuplicateCheck(
-        List<(string date, int amount, string type, int categoryId, string? memo)> rows)
+        List<(string date, int amount, string type, int categoryId, string? memo, int? paymentMethodId)> rows)
     {
         using var conn = CreateConnection();
         conn.Open();
@@ -620,6 +726,7 @@ public class DatabaseService
 
         using var checkCmd = conn.CreateCommand();
         checkCmd.Transaction = tx;
+        // SQLite の IS 演算子は NULL 安全な等価比較（IS NOT DISTINCT FROM 相当）のため簡潔に書ける
         checkCmd.CommandText = @"
             SELECT COUNT(*) FROM transactions
             WHERE date = @d AND amount = @a AND type = @t
@@ -631,15 +738,16 @@ public class DatabaseService
 
         using var insCmd = conn.CreateCommand();
         insCmd.Transaction = tx;
-        insCmd.CommandText = "INSERT INTO transactions (date, amount, type, category_id, memo) VALUES (@d,@a,@t,@c,@m)";
-        var inD = insCmd.Parameters.Add("@d", SqliteType.Text);
-        var inA = insCmd.Parameters.Add("@a", SqliteType.Integer);
-        var inT = insCmd.Parameters.Add("@t", SqliteType.Text);
-        var inC = insCmd.Parameters.Add("@c", SqliteType.Integer);
-        var inM = insCmd.Parameters.Add("@m", SqliteType.Text);
+        insCmd.CommandText = "INSERT INTO transactions (date, amount, type, category_id, memo, payment_method_id) VALUES (@d,@a,@t,@c,@m,@pm)";
+        var inD  = insCmd.Parameters.Add("@d",  SqliteType.Text);
+        var inA  = insCmd.Parameters.Add("@a",  SqliteType.Integer);
+        var inT  = insCmd.Parameters.Add("@t",  SqliteType.Text);
+        var inC  = insCmd.Parameters.Add("@c",  SqliteType.Integer);
+        var inM  = insCmd.Parameters.Add("@m",  SqliteType.Text);
+        var inPm = insCmd.Parameters.Add("@pm", SqliteType.Integer);
 
         int inserted = 0, skipped = 0;
-        foreach (var (date, amount, type, catId, memo) in rows)
+        foreach (var (date, amount, type, catId, memo, pmId) in rows)
         {
             ckD.Value = date;
             ckA.Value = amount;
@@ -649,11 +757,12 @@ public class DatabaseService
 
             if (count > 0) { skipped++; continue; }
 
-            inD.Value = date;
-            inA.Value = amount;
-            inT.Value = type;
-            inC.Value = catId;
-            inM.Value = (object?)memo ?? DBNull.Value;
+            inD.Value  = date;
+            inA.Value  = amount;
+            inT.Value  = type;
+            inC.Value  = catId;
+            inM.Value  = (object?)memo ?? DBNull.Value;
+            inPm.Value = (object?)pmId ?? DBNull.Value;
             insCmd.ExecuteNonQuery();
             inserted++;
         }
@@ -663,26 +772,29 @@ public class DatabaseService
     }
 
     // SQLiteトランザクションでまとめてINSERT（件数を返す）
-    public int BulkInsertTransactions(List<(string date, int amount, string type, int categoryId, string? memo)> rows)
+    public int BulkInsertTransactions(
+        List<(string date, int amount, string type, int categoryId, string? memo, int? paymentMethodId)> rows)
     {
         using var conn = CreateConnection();
         conn.Open();
         using var tx  = conn.BeginTransaction();
         using var cmd = conn.CreateCommand();
         cmd.Transaction = tx;
-        cmd.CommandText = "INSERT INTO transactions (date, amount, type, category_id, memo) VALUES (@d,@a,@t,@c,@m)";
-        var pD = cmd.Parameters.Add("@d", SqliteType.Text);
-        var pA = cmd.Parameters.Add("@a", SqliteType.Integer);
-        var pT = cmd.Parameters.Add("@t", SqliteType.Text);
-        var pC = cmd.Parameters.Add("@c", SqliteType.Integer);
-        var pM = cmd.Parameters.Add("@m", SqliteType.Text);
-        foreach (var (date, amount, type, catId, memo) in rows)
+        cmd.CommandText = "INSERT INTO transactions (date, amount, type, category_id, memo, payment_method_id) VALUES (@d,@a,@t,@c,@m,@pm)";
+        var pD  = cmd.Parameters.Add("@d",  SqliteType.Text);
+        var pA  = cmd.Parameters.Add("@a",  SqliteType.Integer);
+        var pT  = cmd.Parameters.Add("@t",  SqliteType.Text);
+        var pC  = cmd.Parameters.Add("@c",  SqliteType.Integer);
+        var pM  = cmd.Parameters.Add("@m",  SqliteType.Text);
+        var pPm = cmd.Parameters.Add("@pm", SqliteType.Integer);
+        foreach (var (date, amount, type, catId, memo, pmId) in rows)
         {
-            pD.Value = date;
-            pA.Value = amount;
-            pT.Value = type;
-            pC.Value = catId;
-            pM.Value = (object?)memo ?? DBNull.Value;
+            pD.Value  = date;
+            pA.Value  = amount;
+            pT.Value  = type;
+            pC.Value  = catId;
+            pM.Value  = (object?)memo ?? DBNull.Value;
+            pPm.Value = (object?)pmId ?? DBNull.Value;
             cmd.ExecuteNonQuery();
         }
         tx.Commit();

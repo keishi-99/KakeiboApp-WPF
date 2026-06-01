@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using KakeiboApp.Models;
 using KakeiboApp.Services;
 using System.Collections.ObjectModel;
+using System.Windows;
 
 namespace KakeiboApp.ViewModels;
 
@@ -29,12 +30,17 @@ public partial class CategoriesViewModel : ObservableObject
         "#3B82F6", "#8B5CF6", "#EC4899", "#6B7280",
     ];
 
+    // 支払い方法
+    [ObservableProperty] private ObservableCollection<PaymentMethod> _paymentMethods = [];
+    [ObservableProperty] private string _formPaymentMethodName = "";
+
     public CategoriesViewModel(DatabaseService db) => _db = db;
 
     public void Load()
     {
         _all = _db.GetCategories();
         ApplyFilter();
+        PaymentMethods = new ObservableCollection<PaymentMethod>(_db.GetPaymentMethods());
     }
 
     partial void OnActiveTabChanged(string value) => ApplyFilter();
@@ -121,4 +127,50 @@ public partial class CategoriesViewModel : ObservableObject
 
     [RelayCommand]
     private void SelectColor(string color) => FormColor = color;
+
+    // 支払い方法の追加
+    [RelayCommand]
+    private void AddPaymentMethod()
+    {
+        if (string.IsNullOrWhiteSpace(FormPaymentMethodName)) return;
+        var trimmedName = FormPaymentMethodName.Trim();
+        // 「未設定」はシステム予約名（ダミー項目）のため登録を拒否する
+        if (string.Equals(trimmedName, "未設定", StringComparison.OrdinalIgnoreCase))
+        {
+            MessageBox.Show(
+                "「未設定」はシステム予約名のため登録できません。",
+                "入力エラー",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+            return;
+        }
+        // 同名の支払い方法が既に存在する場合は重複登録を拒否する
+        if (PaymentMethods.Any(p => string.Equals(p.Name, trimmedName, StringComparison.OrdinalIgnoreCase)))
+        {
+            MessageBox.Show(
+                "既に同じ名前の支払い方法が登録されています。",
+                "入力エラー",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+            return;
+        }
+        _db.CreatePaymentMethod(trimmedName);
+        FormPaymentMethodName = "";
+        PaymentMethods = new ObservableCollection<PaymentMethod>(_db.GetPaymentMethods());
+    }
+
+    // 支払い方法の削除
+    [RelayCommand]
+    private void DeletePaymentMethod(PaymentMethod pm)
+    {
+        if (pm == null) return;
+        var result = MessageBox.Show(
+            $"「{pm.Name}」を削除しますか？\n登録済みの取引データからは支払い方法の情報が失われます。",
+            "支払い方法の削除",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning);
+        if (result != MessageBoxResult.Yes) return;
+        _db.DeletePaymentMethod(pm.Id);
+        PaymentMethods = new ObservableCollection<PaymentMethod>(_db.GetPaymentMethods());
+    }
 }

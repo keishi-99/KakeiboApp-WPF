@@ -285,6 +285,22 @@
                                       Style="{StaticResource MaterialDesignOutlinedComboBox}"/>
                         </Grid>
 
+                        <!-- 支払い方法選択（任意） -->
+                        <Grid Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="80"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="支払い方法" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource AppPrimaryFg}"/>
+                            <ComboBox Grid.Column="1"
+                                      ItemsSource="{Binding CsvImport.PaymentMethods}"
+                                      SelectedItem="{Binding CsvImport.SelectedPaymentMethod}"
+                                      DisplayMemberPath="Name"
+                                      materialDesign:HintAssist.Hint="未設定"
+                                      Style="{StaticResource MaterialDesignOutlinedComboBox}"/>
+                        </Grid>
+
                         <!-- 種別選択 -->
                         <Grid Margin="0,0,0,20">
                             <Grid.ColumnDefinitions>
@@ -486,7 +502,7 @@
                                 <!-- 金額列（テキスト編集） -->
                                 <DataGridTextColumn Header="金額" Binding="{Binding Amount, UpdateSourceTrigger=PropertyChanged}" Width="90"/>
                                 <!-- カテゴリ列（ドロップダウン選択） -->
-                                <DataGridTemplateColumn Header="カテゴリ" Width="130">
+                                <DataGridTemplateColumn Header="カテゴリ" Width="120">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
                                             <TextBlock Text="{Binding Category.Name}" VerticalAlignment="Center" Padding="4,0"/>
@@ -497,6 +513,22 @@
                                             <!-- ItemsSource は UserControl の DataContext.EdyImport.ExpenseCategories を参照 -->
                                             <ComboBox ItemsSource="{Binding DataContext.EdyImport.ExpenseCategories, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                       SelectedItem="{Binding Category, UpdateSourceTrigger=PropertyChanged}"
+                                                      DisplayMemberPath="Name"
+                                                      IsDropDownOpen="True"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellEditingTemplate>
+                                </DataGridTemplateColumn>
+                                <!-- 支払い方法列（ドロップダウン選択） -->
+                                <DataGridTemplateColumn Header="支払い方法" Width="110">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding PaymentMethod.Name}" VerticalAlignment="Center" Padding="4,0"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                    <DataGridTemplateColumn.CellEditingTemplate>
+                                        <DataTemplate>
+                                            <ComboBox ItemsSource="{Binding DataContext.EdyImport.PaymentMethods, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                      SelectedItem="{Binding PaymentMethod, UpdateSourceTrigger=PropertyChanged}"
                                                       DisplayMemberPath="Name"
                                                       IsDropDownOpen="True"/>
                                         </DataTemplate>
@@ -609,6 +641,12 @@
                     <ComboBox materialDesign:HintAssist.Hint="カテゴリ"
                               ItemsSource="{Binding FilteredCategories}"
                               SelectedItem="{Binding FormCategory}"
+                              DisplayMemberPath="Name"
+                              Style="{StaticResource MaterialDesignOutlinedComboBox}"
+                              Margin="0,0,0,12" />
+                    <ComboBox materialDesign:HintAssist.Hint="支払い方法（任意）"
+                              ItemsSource="{Binding AllPaymentMethods}"
+                              SelectedItem="{Binding FormPaymentMethod}"
                               DisplayMemberPath="Name"
                               Style="{StaticResource MaterialDesignOutlinedComboBox}"
                               Margin="0,0,0,12" />
