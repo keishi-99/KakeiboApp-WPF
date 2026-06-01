@@ -95,7 +95,16 @@ public partial class CsvImportViewModel : ObservableObject
                 System.Windows.MessageBoxImage.Error);
             return;
         }
-        var parsed          = ParseRawRows();
+        var parsed = ParseRawRows();
+        if (parsed.Count == 0)
+        {
+            System.Windows.MessageBox.Show(
+                "インポート可能なデータが解析できませんでした。\n列のマッピングやデータの内容を確認してください。",
+                "解析エラー",
+                System.Windows.MessageBoxButton.OK,
+                System.Windows.MessageBoxImage.Warning);
+            return;
+        }
         var defaultCategory = AvailableCategories.FirstOrDefault();
         EditableRows = new ObservableCollection<CsvEditableRow>(
             parsed.Select(r => new CsvEditableRow
@@ -170,8 +179,9 @@ public partial class CsvImportViewModel : ObservableObject
             string.IsNullOrWhiteSpace(r.Memo) ? null : (string?)r.Memo
         )).ToList();
 
-    public static string? ParseDate(string raw)
+    public static string? ParseDate(string? raw)
     {
+        if (string.IsNullOrWhiteSpace(raw)) return null;
         // "/" を "-" に正規化してから CurrentCulture → InvariantCulture の順で解釈
         raw = raw.Trim().Replace("/", "-");
         if (DateTime.TryParse(raw, CultureInfo.CurrentCulture,   DateTimeStyles.None, out var dt) ||
