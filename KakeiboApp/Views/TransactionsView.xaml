@@ -33,12 +33,19 @@
                 </StackPanel>
                 <StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
                     <Button Style="{StaticResource MaterialDesignOutlinedButton}"
-                            Command="{Binding ImportCsvCommand}"
+                            Click="OnImportMenuClick"
                             Margin="0,0,8,0">
                         <StackPanel Orientation="Horizontal">
                             <materialDesign:PackIcon Kind="Upload" Width="16" Height="16" Margin="0,0,4,0" />
-                            <TextBlock Text="CSV インポート" />
+                            <TextBlock Text="インポート" />
+                            <materialDesign:PackIcon Kind="MenuDown" Width="14" Height="14" Margin="4,0,0,0" />
                         </StackPanel>
+                        <Button.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="CSV インポート" Command="{Binding ImportCsvCommand}" />
+                                <MenuItem Header="EDY 貼り付け" Command="{Binding ImportEdyCommand}" />
+                            </ContextMenu>
+                        </Button.ContextMenu>
                     </Button>
                     <Button Style="{StaticResource MaterialDesignOutlinedButton}"
                             Command="{Binding ExportCsvCommand}"
@@ -318,6 +325,77 @@
                             <TextBlock>
                                 <Run Text="インポート ("/>
                                 <Run Text="{Binding CsvImport.RowCount, Mode=OneWay}"/>
+                                <Run Text=" 件)"/>
+                            </TextBlock>
+                        </Button>
+                    </Grid>
+                </StackPanel>
+            </materialDesign:Card>
+        </Grid>
+
+        <!-- EDYインポートダイアログオーバーレイ -->
+        <Grid Visibility="{Binding ShowEdyDialog, Converter={StaticResource BoolToVis}}"
+              Background="#80000000">
+            <materialDesign:Card Width="600" Padding="24" VerticalAlignment="Center" HorizontalAlignment="Center">
+                <StackPanel>
+                    <TextBlock Text="楽天EDY 履歴インポート" FontSize="16" FontWeight="Bold"
+                               Foreground="{DynamicResource AppPrimaryFg}" Margin="0,0,0,16"/>
+
+                    <!-- 貼り付けエリア -->
+                    <TextBlock Text="楽天EDY 履歴ページの内容を選択してコピーし、ここに貼り付けてください"
+                               FontSize="12" Foreground="{DynamicResource AppSecondaryFg}" Margin="0,0,0,6"/>
+                    <TextBox Text="{Binding EdyImport.PasteText, UpdateSourceTrigger=PropertyChanged}"
+                             AcceptsReturn="True"
+                             Height="110"
+                             VerticalScrollBarVisibility="Auto"
+                             HorizontalScrollBarVisibility="Auto"
+                             Style="{StaticResource MaterialDesignOutlinedTextBox}"
+                             materialDesign:HintAssist.Hint="ここに貼り付け（Ctrl+V）"
+                             FontFamily="Consolas"
+                             FontSize="11"
+                             Margin="0,0,0,16"/>
+
+                    <!-- 解析結果ヘッダー -->
+                    <TextBlock Margin="0,0,0,8" FontSize="12" Foreground="{DynamicResource AppSecondaryFg}">
+                        <Run Text="解析結果："/>
+                        <Run Text="{Binding EdyImport.RowCount, Mode=OneWay}"/>
+                        <Run Text=" 件（チャージは除外済み）"/>
+                    </TextBlock>
+
+                    <!-- プレビュー一覧 -->
+                    <materialDesign:Card Margin="0,0,0,20">
+                        <DataGrid ItemsSource="{Binding EdyImport.PreviewRows}"
+                                  MaxHeight="220"
+                                  AutoGenerateColumns="False"
+                                  IsReadOnly="True"
+                                  CanUserSortColumns="False"
+                                  Style="{StaticResource MaterialDesignDataGrid}"
+                                  materialDesign:DataGridAssist.CellPadding="8,6"
+                                  GridLinesVisibility="Horizontal"
+                                  HeadersVisibility="Column">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="日付" Binding="{Binding Date}" Width="100"/>
+                                <DataGridTextColumn Header="店名" Binding="{Binding StoreName}" Width="*"/>
+                                <DataGridTextColumn Header="金額" Binding="{Binding Amount, StringFormat={}{0:N0}円}" Width="100"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </materialDesign:Card>
+
+                    <!-- アクションボタン -->
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Button Grid.Column="0" Margin="0,0,4,0" Content="キャンセル"
+                                Style="{StaticResource MaterialDesignOutlinedButton}"
+                                Command="{Binding CancelEdyImportCommand}"/>
+                        <Button Grid.Column="1" Margin="4,0,0,0"
+                                Style="{StaticResource MaterialDesignRaisedButton}"
+                                Command="{Binding ExecuteEdyImportCommand}">
+                            <TextBlock>
+                                <Run Text="インポート ("/>
+                                <Run Text="{Binding EdyImport.RowCount, Mode=OneWay}"/>
                                 <Run Text=" 件)"/>
                             </TextBlock>
                         </Button>

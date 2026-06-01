@@ -4,6 +4,7 @@ using KakeiboApp.Models;
 using KakeiboApp.Services;
 using Microsoft.Win32;
 using System.Collections.ObjectModel;
+using System.Globalization;
 using System.IO;
 using System.Text;
 
@@ -34,6 +35,10 @@ public partial class TransactionsViewModel : ObservableObject
     // CSVインポートダイアログ用
     [ObservableProperty] private bool _showCsvDialog;
     public CsvImportViewModel CsvImport { get; } = new();
+
+    // EDYインポートダイアログ用
+    [ObservableProperty] private bool _showEdyDialog;
+    public EdyImportViewModel EdyImport { get; } = new();
 
     // ダイアログ用
     [ObservableProperty] private bool      _showDialog;
@@ -206,6 +211,53 @@ public partial class TransactionsViewModel : ObservableObject
     private void CancelCsvImport() => ShowCsvDialog = false;
 
     [RelayCommand]
+    private void ImportEdy()
+    {
+        EdyImport.PasteText = "";
+        ShowEdyDialog = true;
+    }
+
+    [RelayCommand]
+    private void CancelEdyImport() => ShowEdyDialog = false;
+
+    [RelayCommand]
+    private void ExecuteEdyImport()
+    {
+        var rows = EdyImport.GetImportRows();
+        if (rows.Count == 0)
+        {
+            System.Windows.MessageBox.Show(
+                "インポートできるデータが見つかりませんでした。\n楽天EDY履歴ページからコピーしたテキストを貼り付けてください。",
+                "インポート",
+                System.Windows.MessageBoxButton.OK,
+                System.Windows.MessageBoxImage.Warning);
+            return;
+        }
+        var catId  = _db.GetOrCreateUnclassifiedCategory("expense");
+        var dbRows = rows.Select(r => (r.date, r.amount, r.type, catId, r.memo)).ToList();
+        var (inserted, skipped) = _db.BulkInsertWithDuplicateCheck(dbRows);
+        ShowEdyDialog = false;
+
+        // インポートされた最初の取引の月へ遷移
+        if (DateTime.TryParse(rows[0].date, CultureInfo.InvariantCulture, DateTimeStyles.None, out var dt))
+        {
+            var newMonth = new DateTime(dt.Year, dt.Month, 1);
+            if (SelectedMonth == newMonth) Load();
+            else SelectedMonth = newMonth;
+        }
+        else Load();
+
+        var msg = skipped > 0
+            ? $"{inserted} 件をインポートしました（{skipped} 件は重複のためスキップ）。\nカテゴリは「未分類」として登録されています。"
+            : $"{inserted} 件をインポートしました。\nカテゴリは「未分類」として登録されています。";
+        System.Windows.MessageBox.Show(
+            msg,
+            "インポート完了",
+            System.Windows.MessageBoxButton.OK,
+            System.Windows.MessageBoxImage.Information);
+    }
+
+    [RelayCommand]
     private void ExecuteCsvImport()
     {
         var rows = CsvImport.GetImportRows();
@@ -224,7 +276,7 @@ public partial class TransactionsViewModel : ObservableObject
         ShowCsvDialog = false;
 
         // 同一月の場合は SelectedMonth を変えても OnSelectedMonthChanged が発火しないため明示的に Load
-        if (rows.Count > 0 && DateTime.TryParse(rows[0].date, out var dt))
+        if (rows.Count > 0 && DateTime.TryParse(rows[0].date, CultureInfo.InvariantCulture, DateTimeStyles.None, out var dt))
         {
             var newMonth = new DateTime(dt.Year, dt.Month, 1);
             if (SelectedMonth == newMonth) Load();

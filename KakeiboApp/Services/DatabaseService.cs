@@ -65,6 +65,8 @@ public class DatabaseService
                 category_id INTEGER,
                 amount INTEGER NOT NULL
             );
+            CREATE INDEX IF NOT EXISTS idx_transactions_lookup
+                ON transactions(date, amount, type);
         ";
         cmd.ExecuteNonQuery();
         SeedDefaultCategories(conn);
@@ -605,6 +607,59 @@ public class DatabaseService
         ins.CommandText = "INSERT INTO categories (name, type, color) VALUES ('未分類', @t, '#6B7280'); SELECT last_insert_rowid()";
         ins.Parameters.AddWithValue("@t", type);
         return Convert.ToInt32(ins.ExecuteScalar()!);
+    }
+
+    // SQLiteトランザクションでまとめてINSERT（件数を返す）
+    // skipDuplicates=true のとき: 同日・同額・同メモの重複行をスキップし (挿入数, スキップ数) を返す
+    public (int inserted, int skipped) BulkInsertWithDuplicateCheck(
+        List<(string date, int amount, string type, int categoryId, string? memo)> rows)
+    {
+        using var conn = CreateConnection();
+        conn.Open();
+        using var tx = conn.BeginTransaction();
+
+        using var checkCmd = conn.CreateCommand();
+        checkCmd.Transaction = tx;
+        checkCmd.CommandText = @"
+            SELECT COUNT(*) FROM transactions
+            WHERE date = @d AND amount = @a AND type = @t
+              AND memo IS @m";
+        var ckD = checkCmd.Parameters.Add("@d", SqliteType.Text);
+        var ckA = checkCmd.Parameters.Add("@a", SqliteType.Integer);
+        var ckT = checkCmd.Parameters.Add("@t", SqliteType.Text);
+        var ckM = checkCmd.Parameters.Add("@m", SqliteType.Text);
+
+        using var insCmd = conn.CreateCommand();
+        insCmd.Transaction = tx;
+        insCmd.CommandText = "INSERT INTO transactions (date, amount, type, category_id, memo) VALUES (@d,@a,@t,@c,@m)";
+        var inD = insCmd.Parameters.Add("@d", SqliteType.Text);
+        var inA = insCmd.Parameters.Add("@a", SqliteType.Integer);
+        var inT = insCmd.Parameters.Add("@t", SqliteType.Text);
+        var inC = insCmd.Parameters.Add("@c", SqliteType.Integer);
+        var inM = insCmd.Parameters.Add("@m", SqliteType.Text);
+
+        int inserted = 0, skipped = 0;
+        foreach (var (date, amount, type, catId, memo) in rows)
+        {
+            ckD.Value = date;
+            ckA.Value = amount;
+            ckT.Value = type;
+            ckM.Value = (object?)memo ?? DBNull.Value;
+            var count = Convert.ToInt64(checkCmd.ExecuteScalar());
+
+            if (count > 0) { skipped++; continue; }
+
+            inD.Value = date;
+            inA.Value = amount;
+            inT.Value = type;
+            inC.Value = catId;
+            inM.Value = (object?)memo ?? DBNull.Value;
+            insCmd.ExecuteNonQuery();
+            inserted++;
+        }
+
+        tx.Commit();
+        return (inserted, skipped);
     }
 
     // SQLiteトランザクションでまとめてINSERT（件数を返す）
