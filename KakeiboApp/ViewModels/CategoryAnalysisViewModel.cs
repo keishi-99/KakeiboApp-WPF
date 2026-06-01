@@ -106,7 +106,11 @@ public partial class CategoryAnalysisViewModel : ObservableObject
             {
                 var monthly = new double[12];
                 foreach (var (month, _, _, total) in g)
-                    monthly[month - 1] = total;
+                {
+                    // DB から取得した月番号が 1〜12 の範囲外の場合は IndexOutOfRangeException を防ぐ
+                    if (month >= 1 && month <= 12)
+                        monthly[month - 1] = total;
+                }
                 SKColor.TryParse(g.First().color, out var color);
                 return (ISeries)new StackedColumnSeries<double>
                 {
