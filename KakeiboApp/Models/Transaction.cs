@@ -12,4 +12,7 @@ public class Transaction
     public string CreatedAt { get; set; } = "";
     public string CategoryName { get; set; } = "";
     public string CategoryColor { get; set; } = "";
+    // 支払い方法（任意。未設定の場合は null）
+    public int?   PaymentMethodId   { get; set; }
+    public string? PaymentMethodName { get; set; }
 }

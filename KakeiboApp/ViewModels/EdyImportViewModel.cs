@@ -11,11 +11,12 @@ namespace KakeiboApp.ViewModels;
 // DataGrid 1行分のデータ（支払い1件）。双方向バインドのため ObservableObject を継承
 public partial class EdyEditableRow : ObservableObject
 {
-    [ObservableProperty] private string    _date     = "";
-    [ObservableProperty] private string    _memo     = "";
+    [ObservableProperty] private string         _date          = "";
+    [ObservableProperty] private string         _memo          = "";
     // string 型にすることで DataGridTextColumn での非数値入力時のサイレント失敗を防ぐ
-    [ObservableProperty] private string    _amount   = "";
-    [ObservableProperty] private Category? _category;
+    [ObservableProperty] private string         _amount        = "";
+    [ObservableProperty] private Category?      _category;
+    [ObservableProperty] private PaymentMethod? _paymentMethod;
 
     // DB登録時に使用するカテゴリID（Category が null の場合は 0）
     public int CategoryId => Category?.Id ?? 0;
@@ -27,7 +28,8 @@ public partial class EdyImportViewModel : ObservableObject
 
     [ObservableProperty] private string _pasteText = "";
     [ObservableProperty] private ObservableCollection<EdyEditableRow> _previewRows = [];
-    [ObservableProperty] private List<Category> _expenseCategories = [];
+    [ObservableProperty] private List<Category>       _expenseCategories = [];
+    [ObservableProperty] private List<PaymentMethod>  _paymentMethods    = [];
 
     public int RowCount => PreviewRows.Count;
 
@@ -43,10 +45,11 @@ public partial class EdyImportViewModel : ObservableObject
 
     public EdyImportViewModel(DatabaseService db) => _db = db;
 
-    // ダイアログを開く前に呼ぶ。支出カテゴリ一覧をロードする
+    // ダイアログを開く前に呼ぶ。支出カテゴリ・支払い方法をロードする
     public void LoadCategories()
     {
         ExpenseCategories = _db.GetCategories().Where(c => c.Type == "expense").ToList();
+        PaymentMethods    = _db.GetPaymentMethods();
     }
 
     partial void OnPasteTextChanged(string value) => Parse();
@@ -73,6 +76,8 @@ public partial class EdyImportViewModel : ObservableObject
 
         // パース時点の先頭支出カテゴリをデフォルトとしてセット
         var defaultCategory = ExpenseCategories.FirstOrDefault();
+        // 支払い方法のデフォルトは「EDY」（なければ null）
+        var defaultPaymentMethod = PaymentMethods.FirstOrDefault(p => p.Name == "EDY");
 
         string? currentDate = null;
 
@@ -109,18 +114,19 @@ public partial class EdyImportViewModel : ObservableObject
 
             result.Add(new EdyEditableRow
             {
-                Date     = currentDate,
+                Date          = currentDate,
                 // 時刻を付与して同日・同額・同店舗の複数決済が重複と誤判定されるのを防ぐ
-                Memo     = $"{storeName} ({time})",
-                Amount   = amount.ToString(),
-                Category = defaultCategory,
+                Memo          = $"{storeName} ({time})",
+                Amount        = amount.ToString(),
+                Category      = defaultCategory,
+                PaymentMethod = defaultPaymentMethod,
             });
         }
 
         PreviewRows = result;
     }
 
-    public List<(string date, int amount, string type, int categoryId, string? memo)> GetImportRows()
+    public List<(string date, int amount, string type, int categoryId, string? memo, int? paymentMethodId)> GetImportRows()
         // 日付は CsvImportViewModel.ParseDate で自動正規化（"2026/02/28" 等も yyyy-MM-dd に統一）
         // 金額は CsvImportViewModel.TryParseAmount で通貨記号・カンマ等の入力揺れに対応
         // いずれも変換失敗は空文字/0 → インポート前バリデーションで検出される
@@ -129,6 +135,7 @@ public partial class EdyImportViewModel : ObservableObject
             CsvImportViewModel.TryParseAmount(r.Amount ?? "", out var amt) ? amt : 0,
             "expense",
             r.CategoryId,
-            (string?)r.Memo
+            (string?)r.Memo,
+            (int?)r.PaymentMethod?.Id
         )).ToList();
 }

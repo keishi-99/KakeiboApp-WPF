@@ -38,9 +38,12 @@ public partial class CsvImportViewModel : ObservableObject
     [ObservableProperty] private string?                             _amountColumn;
     [ObservableProperty] private string?                             _memoColumn;
     [ObservableProperty] private string                              _importType         = "expense";
-    [ObservableProperty] private bool                                _showPreview;
-    [ObservableProperty] private List<Category>                      _availableCategories = [];
-    [ObservableProperty] private ObservableCollection<CsvEditableRow> _editableRows       = [];
+    [ObservableProperty] private bool                                 _showPreview;
+    [ObservableProperty] private List<Category>                       _availableCategories = [];
+    [ObservableProperty] private ObservableCollection<CsvEditableRow> _editableRows        = [];
+    [ObservableProperty] private List<PaymentMethod>                  _paymentMethods      = [];
+    // Step1 で選択した支払い方法を全行に一括適用（任意、null = 未設定）
+    [ObservableProperty] private PaymentMethod?                       _selectedPaymentMethod;
 
     // Step1（列マッピング）: CSV行数、Step2（DataGrid）: 編集中の行数
     public int     RowCount    => ShowPreview ? EditableRows.Count : _rows.Count;
@@ -49,10 +52,11 @@ public partial class CsvImportViewModel : ObservableObject
 
     public CsvImportViewModel(DatabaseService db) => _db = db;
 
-    // ダイアログを開く前に呼ぶ。全カテゴリをロードする
+    // ダイアログを開く前に呼ぶ。全カテゴリ・支払い方法をロードする
     public void LoadCategories()
     {
-        _allCategories = _db.GetCategories();
+        _allCategories   = _db.GetCategories();
+        PaymentMethods   = _db.GetPaymentMethods();
         UpdateAvailableCategories();
     }
 
@@ -170,13 +174,14 @@ public partial class CsvImportViewModel : ObservableObject
     // Step2 での編集結果を返す（TransactionsViewModel.ExecuteCsvImport() から呼ぶ）
     // 日付は ParseDate で自動正規化（"2026/02/28" 等も yyyy-MM-dd に統一）
     // 金額は TryParseAmount で通貨記号・カンマ等の入力揺れに対応
-    public List<(string date, int amount, string type, int categoryId, string? memo)> GetImportRows()
+    public List<(string date, int amount, string type, int categoryId, string? memo, int? paymentMethodId)> GetImportRows()
         => EditableRows.Select(r => (
             ParseDate(r.Date) ?? r.Date,
             TryParseAmount(r.Amount ?? "", out var amt) ? amt : 0,
             ImportType,
             r.CategoryId,
-            string.IsNullOrWhiteSpace(r.Memo) ? null : (string?)r.Memo
+            string.IsNullOrWhiteSpace(r.Memo) ? null : (string?)r.Memo,
+            (int?)SelectedPaymentMethod?.Id
         )).ToList();
 
     public static string? ParseDate(string? raw)

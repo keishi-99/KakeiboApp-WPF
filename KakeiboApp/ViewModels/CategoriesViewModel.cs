@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using KakeiboApp.Models;
 using KakeiboApp.Services;
 using System.Collections.ObjectModel;
+using System.Windows;
 
 namespace KakeiboApp.ViewModels;
 
@@ -29,12 +30,17 @@ public partial class CategoriesViewModel : ObservableObject
         "#3B82F6", "#8B5CF6", "#EC4899", "#6B7280",
     ];
 
+    // 支払い方法
+    [ObservableProperty] private ObservableCollection<PaymentMethod> _paymentMethods = [];
+    [ObservableProperty] private string _formPaymentMethodName = "";
+
     public CategoriesViewModel(DatabaseService db) => _db = db;
 
     public void Load()
     {
         _all = _db.GetCategories();
         ApplyFilter();
+        PaymentMethods = new ObservableCollection<PaymentMethod>(_db.GetPaymentMethods());
     }
 
     partial void OnActiveTabChanged(string value) => ApplyFilter();
@@ -121,4 +127,28 @@ public partial class CategoriesViewModel : ObservableObject
 
     [RelayCommand]
     private void SelectColor(string color) => FormColor = color;
+
+    // 支払い方法の追加
+    [RelayCommand]
+    private void AddPaymentMethod()
+    {
+        if (string.IsNullOrWhiteSpace(FormPaymentMethodName)) return;
+        _db.CreatePaymentMethod(FormPaymentMethodName.Trim());
+        FormPaymentMethodName = "";
+        PaymentMethods = new ObservableCollection<PaymentMethod>(_db.GetPaymentMethods());
+    }
+
+    // 支払い方法の削除
+    [RelayCommand]
+    private void DeletePaymentMethod(PaymentMethod pm)
+    {
+        var result = MessageBox.Show(
+            $"「{pm.Name}」を削除しますか？\n登録済みの取引データからは支払い方法の情報が失われます。",
+            "支払い方法の削除",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning);
+        if (result != MessageBoxResult.Yes) return;
+        _db.DeletePaymentMethod(pm.Id);
+        PaymentMethods = new ObservableCollection<PaymentMethod>(_db.GetPaymentMethods());
+    }
 }

@@ -63,6 +63,58 @@
                 </StackPanel>
             </Border>
 
+            <!-- 支払い方法セクション -->
+            <TextBlock Text="支払い方法" FontSize="14" FontWeight="Bold"
+                       Foreground="{DynamicResource AppPrimaryFg}" Margin="0,0,0,8"/>
+            <materialDesign:Card Margin="0,0,0,8">
+                <StackPanel>
+                    <!-- 支払い方法一覧 -->
+                    <ItemsControl ItemsSource="{Binding PaymentMethods}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border BorderBrush="{DynamicResource AppDivider}" BorderThickness="0,0,0,1" Padding="16,10">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="{Binding Name}" FontSize="13"
+                                                   Foreground="{DynamicResource AppSubtitleFg}" VerticalAlignment="Center"/>
+                                        <Button Grid.Column="1" Width="28" Height="28" Foreground="#EF4444"
+                                                Style="{StaticResource MaterialDesignIconButton}"
+                                                Command="{Binding DataContext.DeletePaymentMethodCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                CommandParameter="{Binding}">
+                                            <materialDesign:PackIcon Kind="Delete" Width="14" Height="14"/>
+                                        </Button>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <!-- 追加フォーム -->
+                    <Grid Margin="16,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBox Grid.Column="0"
+                                 materialDesign:HintAssist.Hint="支払い方法を追加（例: Suica）"
+                                 Text="{Binding FormPaymentMethodName, UpdateSourceTrigger=PropertyChanged}"
+                                 Style="{StaticResource MaterialDesignOutlinedTextBox}"
+                                 Margin="0,0,8,0"/>
+                        <Button Grid.Column="1" Style="{StaticResource MaterialDesignRaisedButton}"
+                                Command="{Binding AddPaymentMethodCommand}">
+                            <materialDesign:PackIcon Kind="Plus" Width="16" Height="16"/>
+                        </Button>
+                    </Grid>
+                </StackPanel>
+            </materialDesign:Card>
+
+            <Separator Margin="0,8,0,16" Background="{DynamicResource AppDivider}"/>
+
+            <TextBlock Text="カテゴリ" FontSize="14" FontWeight="Bold"
+                       Foreground="{DynamicResource AppPrimaryFg}" Margin="0,0,0,8"/>
+
             <!-- カテゴリ一覧 -->
             <materialDesign:Card>
                 <ItemsControl ItemsSource="{Binding Displayed}">
