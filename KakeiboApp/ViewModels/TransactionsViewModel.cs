@@ -238,6 +238,26 @@ public partial class TransactionsViewModel : ObservableObject
                 System.Windows.MessageBoxImage.Warning);
             return;
         }
+        // 各行の入力内容を検証（日付フォーマット・金額・カテゴリ選択）
+        var hasInvalidRow = rows.Any(r =>
+            string.IsNullOrWhiteSpace(r.date) ||
+            !DateTime.TryParseExact(r.date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _) ||
+            r.amount <= 0 ||
+            r.categoryId <= 0);
+
+        if (hasInvalidRow)
+        {
+            System.Windows.MessageBox.Show(
+                "無効な入力が含まれています。以下の点を確認してください：\n" +
+                "・日付が「YYYY-MM-DD」形式であること\n" +
+                "・金額が1以上の整数であること\n" +
+                "・カテゴリがすべて選択されていること",
+                "入力エラー",
+                System.Windows.MessageBoxButton.OK,
+                System.Windows.MessageBoxImage.Error);
+            return;
+        }
+
         // 各行のカテゴリID（DataGrid で編集済み）を使って一括登録
         var (inserted, skipped) = _db.BulkInsertWithDuplicateCheck(rows);
         ShowEdyDialog = false;

@@ -13,7 +13,8 @@ public partial class EdyEditableRow : ObservableObject
 {
     [ObservableProperty] private string    _date     = "";
     [ObservableProperty] private string    _memo     = "";
-    [ObservableProperty] private int       _amount;
+    // string 型にすることで DataGridTextColumn での非数値入力時のサイレント失敗を防ぐ
+    [ObservableProperty] private string    _amount   = "";
     [ObservableProperty] private Category? _category;
 
     // DB登録時に使用するカテゴリID（Category が null の場合は 0）
@@ -111,7 +112,7 @@ public partial class EdyImportViewModel : ObservableObject
                 Date     = currentDate,
                 // 時刻を付与して同日・同額・同店舗の複数決済が重複と誤判定されるのを防ぐ
                 Memo     = $"{storeName} ({time})",
-                Amount   = amount,
+                Amount   = amount.ToString(),
                 Category = defaultCategory,
             });
         }
@@ -120,5 +121,12 @@ public partial class EdyImportViewModel : ObservableObject
     }
 
     public List<(string date, int amount, string type, int categoryId, string? memo)> GetImportRows()
-        => PreviewRows.Select(r => (r.Date, r.Amount, "expense", r.CategoryId, (string?)r.Memo)).ToList();
+        // Amount パース失敗時は 0 を返す（インポート前バリデーションで検出される）
+        => PreviewRows.Select(r => (
+            r.Date,
+            int.TryParse(r.Amount, out var amt) ? amt : 0,
+            "expense",
+            r.CategoryId,
+            (string?)r.Memo
+        )).ToList();
 }
