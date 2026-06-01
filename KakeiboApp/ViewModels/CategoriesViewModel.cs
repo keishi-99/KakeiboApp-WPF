@@ -163,6 +163,7 @@ public partial class CategoriesViewModel : ObservableObject
     [RelayCommand]
     private void DeletePaymentMethod(PaymentMethod pm)
     {
+        if (pm == null) return;
         var result = MessageBox.Show(
             $"「{pm.Name}」を削除しますか？\n登録済みの取引データからは支払い方法の情報が失われます。",
             "支払い方法の削除",

@@ -307,7 +307,7 @@ public class DatabaseService
             SELECT t.id, t.date, t.amount, t.type, t.category_id,
                    t.memo, t.recurring_id, t.created_at,
                    c.name, c.color,
-                   t.payment_method_id, p.name
+                   t.payment_method_id, p.name AS payment_method_name
             FROM transactions t
             JOIN categories c ON t.category_id = c.id
             LEFT JOIN payment_methods p ON t.payment_method_id = p.id
@@ -344,7 +344,7 @@ public class DatabaseService
             SELECT t.id, t.date, t.amount, t.type, t.category_id,
                    t.memo, t.recurring_id, t.created_at,
                    c.name, c.color,
-                   t.payment_method_id, p.name
+                   t.payment_method_id, p.name AS payment_method_name
             FROM transactions t
             JOIN categories c ON t.category_id = c.id
             LEFT JOIN payment_methods p ON t.payment_method_id = p.id

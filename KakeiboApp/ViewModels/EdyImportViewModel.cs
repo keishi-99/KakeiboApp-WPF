@@ -79,8 +79,8 @@ public partial class EdyImportViewModel : ObservableObject
 
         // パース時点の先頭支出カテゴリをデフォルトとしてセット
         var defaultCategory = ExpenseCategories.FirstOrDefault();
-        // 支払い方法のデフォルトは「EDY」（なければ null）
-        var defaultPaymentMethod = PaymentMethods.FirstOrDefault(p => p.Name == "EDY");
+        // 支払い方法のデフォルトは「EDY」（大文字小文字を区別せず検索、なければ null）
+        var defaultPaymentMethod = PaymentMethods.FirstOrDefault(p => string.Equals(p.Name, "EDY", StringComparison.OrdinalIgnoreCase));
 
         string? currentDate = null;
 
