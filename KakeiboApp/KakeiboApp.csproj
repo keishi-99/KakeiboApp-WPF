@@ -20,8 +20,6 @@
     <PackageReference Include="OpenTK.redist.glfw" Version="3.5.1.71" />
     <PackageReference Include="SkiaSharp.HarfBuzz" Version="4.159.0" />
     <PackageReference Include="SkiaSharp.Views.WPF" Version="4.159.0" />
-    <PackageReference Include="SQLite" Version="3.55.0" />
-    <PackageReference Include="SQLitePCLRaw.lib.e_sqlite3" Version="3.53.3" />
   </ItemGroup>
 
 </Project>
