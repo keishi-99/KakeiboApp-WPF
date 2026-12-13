@@ -70,6 +70,7 @@
                     <TextBlock Text="月次内訳" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource AppSubtitleFg}" />
                 </Border>
                 <DataGrid ItemsSource="{Binding MonthlyRows}" AutoGenerateColumns="False"
+                          PreviewMouseWheel="MonthlyDataGrid_PreviewMouseWheel"
                           IsReadOnly="True" CanUserSortColumns="False"
                           Style="{StaticResource MaterialDesignDataGrid}"
                           materialDesign:DataGridAssist.CellPadding="16,10"
