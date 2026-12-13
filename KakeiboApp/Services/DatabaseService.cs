@@ -608,6 +608,27 @@ public class DatabaseService
         return result;
     }
 
+    // 取引のある年を古い順に返す（カテゴリ比較で、比べる年を選ぶ一覧に使う）
+    public List<int> GetTransactionYears()
+    {
+        var list = new List<int>();
+        using var conn = CreateConnection();
+        conn.Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = @"
+            SELECT DISTINCT CAST(strftime('%Y', date) AS INTEGER) as year
+            FROM transactions
+            WHERE date IS NOT NULL
+            ORDER BY year";
+        using var r = cmd.ExecuteReader();
+        while (r.Read())
+        {
+            if (r.IsDBNull(0)) continue;
+            list.Add(r.GetInt32(0));
+        }
+        return list;
+    }
+
     public List<MonthlySummary> GetAnnualSummary(int year)
     {
         var list = new List<MonthlySummary>();

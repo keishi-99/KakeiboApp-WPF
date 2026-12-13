@@ -28,6 +28,13 @@ public class CategoryOption
     public string   Label    => $"{Category.Name}（{(Category.Type == "income" ? "収入" : "支出")}）";
 }
 
+// カテゴリ比較で「比べる年」を選ぶチェックボックス用
+public partial class YearOption : ObservableObject
+{
+    public int Year { get; init; }
+    [ObservableProperty] private bool _isSelected;
+}
+
 public partial class CategoryAnalysisViewModel : ObservableObject
 {
     private readonly DatabaseService _db;
@@ -74,6 +81,15 @@ public partial class CategoryAnalysisViewModel : ObservableObject
     // コンボボックスの選択肢を入れ替える間は、選択変更による再計算を止める
     private bool _isLoadingCategoryOptions;
 
+    // 月単位のグラフで比べる年（チェックボックスで複数選べる）
+    [ObservableProperty] private List<YearOption> _yearOptions = [];
+    // 選んだ年を覚えておき、年の一覧を読み直しても、選択を引き継ぐ
+    private readonly HashSet<int> _selectedYears = [];
+    private bool _isYearSelectionInitialized;
+
+    // 月単位グラフの系列の色（古い年から順に使う。最新の年だけカテゴリの色にする）
+    private static readonly string[] YearColors = ["#94A3B8", "#60A5FA", "#34D399", "#FBBF24", "#F472B6", "#A78BFA"];
+
     public int Year  => CurrentDate.Year;
     public int Month => CurrentDate.Month;
 
@@ -84,6 +100,7 @@ public partial class CategoryAnalysisViewModel : ObservableObject
         LoadMonthly();
         LoadAnnual();
         LoadCategoryOptions();
+        LoadYearOptions();
         LoadCategoryComparison();
     }
 
@@ -103,15 +120,86 @@ public partial class CategoryAnalysisViewModel : ObservableObject
         _isLoadingCategoryOptions = false;
     }
 
-    // 選んだカテゴリについて、月別（前年との比較）と年別のグラフを作る
+    // 比べる年の一覧を読み直す（初回は、画面で選んでいる年とその前年を選んでおく）
+    private void LoadYearOptions()
+    {
+        if (!_isYearSelectionInitialized)
+        {
+            _selectedYears.Add(Year);
+            _selectedYears.Add(Year - 1);
+            _isYearSelectionInitialized = true;
+        }
+
+        var options = _db.GetTransactionYears()
+            .Select(y => new YearOption { Year = y, IsSelected = _selectedYears.Contains(y) })
+            .ToList();
+        // IsSelected を設定した後に購読するので、一覧の作成中は、変更通知で再計算されない
+        foreach (var option in options)
+            option.PropertyChanged += OnYearOptionChanged;
+        YearOptions = options;
+    }
+
+    // チェックボックスが切り替わったら、選択を覚えて、月単位のグラフだけ作り直す
+    private void OnYearOptionChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(YearOption.IsSelected) || sender is not YearOption option) return;
+        if (option.IsSelected)
+            _selectedYears.Add(option.Year);
+        else
+            _selectedYears.Remove(option.Year);
+        LoadCategoryMonthlyChart();
+    }
+
+    // 選んだカテゴリについて、月単位（選んだ年を重ねる）と年単位のグラフを作る
     private void LoadCategoryComparison()
+    {
+        LoadCategoryMonthlyChart();
+        LoadCategoryYearlyChart();
+    }
+
+    // 月単位: 選んだ年それぞれを、月ごとに並べる（取引のない月は 0）
+    private void LoadCategoryMonthlyChart()
+    {
+        CategoryMonthlyXAxes = CreateMonthAxis();
+        if (SelectedCategoryOption is null)
+        {
+            CategoryMonthlySeries  = [];
+            MonthlyComparisonTitle = "";
+            return;
+        }
+
+        var category = SelectedCategoryOption.Category;
+        var years = YearOptions.Where(o => o.IsSelected).Select(o => o.Year).OrderBy(y => y).ToList();
+        MonthlyComparisonTitle = years.Count > 0
+            ? $"{category.Name} 月別比較（{string.Join("・", years.Select(y => $"{y}年"))}）"
+            : $"{category.Name} 月別比較（比べる年を選んでください）";
+
+        SKColor.TryParse(category.Color, out var parsed);
+        var categoryColor = parsed != default ? parsed : SKColors.Gray;
+
+        CategoryMonthlySeries = years.Select((year, index) =>
+        {
+            // 最新の年はカテゴリの色、それ以前の年は色の一覧から順に使う
+            var color = index == years.Count - 1
+                ? categoryColor
+                : SKColor.Parse(YearColors[index % YearColors.Length]);
+            return (ISeries)new ColumnSeries<double>
+            {
+                Name   = $"{year}年",
+                Values = ToMonthlyArray(_db.GetCategoryMonthlyTotals(year, category.Id)),
+                Fill   = new SolidColorPaint(color),
+            };
+        }).ToArray();
+    }
+
+    // 年単位: データのある最初の年から最後の年まで、年ごとの合計を並べる（間の年は 0）
+    private void LoadCategoryYearlyChart()
     {
         if (SelectedCategoryOption is null)
         {
-            CategoryMonthlySeries = [];
             CategoryYearlySeries  = [];
-            MonthlyComparisonTitle = "";
-            YearlyComparisonTitle  = "";
+            CategoryYearlyXAxes   = [];
+            YearlyComparisonTitle = "";
             return;
         }
 
@@ -119,18 +207,6 @@ public partial class CategoryAnalysisViewModel : ObservableObject
         SKColor.TryParse(category.Color, out var parsed);
         var categoryColor = parsed != default ? parsed : SKColors.Gray;
 
-        // 月単位: 選択中の年と前年を、月ごとに並べる（取引のない月は 0）
-        var thisYear = ToMonthlyArray(_db.GetCategoryMonthlyTotals(Year, category.Id));
-        var lastYear = ToMonthlyArray(_db.GetCategoryMonthlyTotals(Year - 1, category.Id));
-        MonthlyComparisonTitle = $"{category.Name} 月別比較（{Year - 1}年と{Year}年）";
-        CategoryMonthlySeries =
-        [
-            new ColumnSeries<double> { Name = $"{Year - 1}年", Values = lastYear, Fill = new SolidColorPaint(SKColor.Parse("#94A3B8")) },
-            new ColumnSeries<double> { Name = $"{Year}年",     Values = thisYear, Fill = new SolidColorPaint(categoryColor) },
-        ];
-        CategoryMonthlyXAxes = CreateMonthAxis();
-
-        // 年単位: データのある最初の年から最後の年まで、年ごとの合計を並べる（間の年は 0）
         var yearly = _db.GetCategoryYearlyTotals(category.Id);
         YearlyComparisonTitle = $"{category.Name} 年別比較";
         if (yearly.Count == 0)
