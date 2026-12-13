@@ -38,9 +38,9 @@ public partial class EdyImportViewModel : ObservableObject
     [GeneratedRegex(@"^(\d{4}/\d{1,2}/\d{1,2})\s*[（(][^）)]+[）)]")]
     private static partial Regex DateLineRegex();
 
-    // お支払い行パターン（スペース区切り・タブ区切りどちらも対応）
-    // グループ1: 時刻, グループ2: 店名, グループ3: 金額
-    [GeneratedRegex(@"^(\d{1,2}:\d{2})\s+(.+?)\s+お支払い\s+.*?(-?\d[\d,]*)円\s*$")]
+    // お支払い行パターン（スペース区切り・タブ区切りどちらも対応、時刻は省略可）
+    // グループ1: 時刻（省略時は空文字）, グループ2: 店名, グループ3: 金額
+    [GeneratedRegex(@"^(?:(\d{1,2}:\d{2})\s+)?(.+?)\s+お支払い\s+.*?(-?\d[\d,]*)円\s*$")]
     private static partial Regex PaymentLineRegex();
 
     public EdyImportViewModel(DatabaseService db) => _db = db;
@@ -118,8 +118,8 @@ public partial class EdyImportViewModel : ObservableObject
             result.Add(new EdyEditableRow
             {
                 Date          = currentDate,
-                // 時刻を付与して同日・同額・同店舗の複数決済が重複と誤判定されるのを防ぐ
-                Memo          = $"{storeName} ({time})",
+                // 時刻がある場合だけ付与する（同日・同額・同店舗の複数決済が重複と誤判定されるのを防ぐため）
+                Memo          = string.IsNullOrEmpty(time) ? storeName : $"{storeName} ({time})",
                 Amount        = amount.ToString(),
                 Category      = defaultCategory,
                 PaymentMethod = defaultPaymentMethod,
