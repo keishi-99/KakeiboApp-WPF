@@ -323,7 +323,8 @@
                                Foreground="{DynamicResource AppSecondaryFg}" Margin="0,0,0,4" />
                     <lvc:CartesianChart Series="{Binding CategoryMonthlySeries}"
                                         XAxes="{Binding CategoryMonthlyXAxes}"
-                                        Height="200" />
+                                        LegendPosition="Bottom"
+                                        Height="220" />
                 </StackPanel>
 
                 <!-- 年単位（データのある全期間） -->
