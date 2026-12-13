@@ -147,6 +147,7 @@
             <!-- 取引一覧 -->
             <materialDesign:Card>
                 <DataGrid ItemsSource="{Binding Transactions}" AutoGenerateColumns="False"
+                          PreviewMouseWheel="TransactionsDataGrid_PreviewMouseWheel"
                           IsReadOnly="True" CanUserSortColumns="True"
                           Style="{StaticResource MaterialDesignDataGrid}"
                           materialDesign:DataGridAssist.CellPadding="12,8"
