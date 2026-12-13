@@ -66,19 +66,22 @@ public partial class ReportViewModel : ObservableObject {
 
         MonthlyRows = new ObservableCollection<MonthlyRow>(rows);
 
-        var greenPaint = new SolidColorPaint(SKColor.Parse("#22C55E"));
-        var redPaint = new SolidColorPaint(SKColor.Parse("#EF4444"));
-        var bluePaint = new SolidColorPaint(SKColor.Parse("#3B82F6"));
+        // 同じ SolidColorPaint を線（Stroke）と塗り（Fill）で共有すると、折れ線が面として塗りつぶされて表示される
+        // （折れ線の始点と終点が直線で結ばれる）ため、使うたびに別のインスタンスを作る
+        const string green = "#22C55E";
+        const string red   = "#EF4444";
+        const string blue  = "#3B82F6";
+        static SolidColorPaint NewPaint(string hex) => new(SKColor.Parse(hex));
 
         LineSeries = [
-            new LineSeries<double> { Name = "収入", Values = incomes,  Stroke = greenPaint, GeometryStroke = greenPaint, Fill = null },
-            new LineSeries<double> { Name = "支出", Values = expenses, Stroke = redPaint,   GeometryStroke = redPaint,   Fill = null },
-            new LineSeries<double> { Name = "収支", Values = balances, Stroke = bluePaint,  GeometryStroke = bluePaint,  Fill = null, LineSmoothness = 0 },
+            new LineSeries<double> { Name = "収入", Values = incomes,  Stroke = NewPaint(green), GeometryStroke = NewPaint(green), Fill = null },
+            new LineSeries<double> { Name = "支出", Values = expenses, Stroke = NewPaint(red),   GeometryStroke = NewPaint(red),   Fill = null },
+            new LineSeries<double> { Name = "収支", Values = balances, Stroke = NewPaint(blue),  GeometryStroke = NewPaint(blue),  Fill = null, LineSmoothness = 0 },
         ];
 
         BarSeries = [
-            new ColumnSeries<double> { Name = "収入", Values = incomes,  Fill = greenPaint },
-            new ColumnSeries<double> { Name = "支出", Values = expenses, Fill = redPaint   },
+            new ColumnSeries<double> { Name = "収入", Values = incomes,  Fill = NewPaint(green) },
+            new ColumnSeries<double> { Name = "支出", Values = expenses, Fill = NewPaint(red)   },
         ];
 
         var axisPaint = new SolidColorPaint(SKColor.Parse(
