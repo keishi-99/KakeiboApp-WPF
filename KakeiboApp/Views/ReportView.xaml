@@ -63,6 +63,30 @@
             </StackPanel>
         </materialDesign:Card>
 
+        <!-- 支出の前年比較 -->
+        <materialDesign:Card Margin="0,0,0,16" Padding="16">
+            <StackPanel>
+                <TextBlock Text="支出の前年比較" FontSize="13" Foreground="{DynamicResource AppSecondaryFg}" Margin="0,0,0,8" />
+                <lvc:CartesianChart Series="{Binding ComparisonSeries}" XAxes="{Binding ComparisonXAxes}" Height="200" />
+            </StackPanel>
+        </materialDesign:Card>
+
+        <!-- 予算と実績（月間合計予算と支出） -->
+        <materialDesign:Card Margin="0,0,0,16" Padding="16">
+            <StackPanel>
+                <TextBlock Text="予算と実績（月間合計予算と支出）" FontSize="13" Foreground="{DynamicResource AppSecondaryFg}" Margin="0,0,0,8" />
+                <lvc:CartesianChart Series="{Binding BudgetSeries}" XAxes="{Binding BudgetXAxes}" Height="200" />
+            </StackPanel>
+        </materialDesign:Card>
+
+        <!-- 固定費と変動費 -->
+        <materialDesign:Card Margin="0,0,0,16" Padding="16">
+            <StackPanel>
+                <TextBlock Text="固定費と変動費（支出の内訳）" FontSize="13" Foreground="{DynamicResource AppSecondaryFg}" Margin="0,0,0,8" />
+                <lvc:CartesianChart Series="{Binding FixedVariableSeries}" XAxes="{Binding FixedVariableXAxes}" Height="200" />
+            </StackPanel>
+        </materialDesign:Card>
+
         <!-- 月次内訳テーブル -->
         <materialDesign:Card Margin="0,0,0,16" Padding="0">
             <StackPanel>

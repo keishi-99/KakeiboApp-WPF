@@ -594,6 +594,47 @@ public class DatabaseService
         return list;
     }
 
+    // 指定年の「月間合計予算」（カテゴリ未指定の予算）を月ごとに返す（キー: 月 1〜12）
+    public Dictionary<int, int> GetAnnualOverallBudgets(int year)
+    {
+        var result = new Dictionary<int, int>();
+        using var conn = CreateConnection();
+        conn.Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT month, amount FROM budgets WHERE year=@y AND category_id IS NULL";
+        cmd.Parameters.AddWithValue("@y", year);
+        using var r = cmd.ExecuteReader();
+        while (r.Read())
+            result[r.GetInt32(0)] = r.GetInt32(1);
+        return result;
+    }
+
+    // 指定年の支出を、固定費（固定費から自動登録された取引）と変動費（それ以外）に分けて月ごとに返す
+    public List<(int month, int fixedCost, int variableCost)> GetAnnualFixedVariable(int year)
+    {
+        var list = new List<(int, int, int)>();
+        using var conn = CreateConnection();
+        conn.Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = @"
+            SELECT CAST(strftime('%m', date) AS INTEGER) as month,
+                   SUM(CASE WHEN recurring_id IS NOT NULL THEN amount ELSE 0 END) as fixedCost,
+                   SUM(CASE WHEN recurring_id IS NULL     THEN amount ELSE 0 END) as variableCost
+            FROM transactions
+            WHERE type = 'expense'
+              AND date IS NOT NULL
+              AND strftime('%Y', date) = @y
+            GROUP BY month";
+        cmd.Parameters.AddWithValue("@y", year.ToString());
+        using var r = cmd.ExecuteReader();
+        while (r.Read())
+        {
+            if (r.IsDBNull(0)) continue;
+            list.Add((r.GetInt32(0), r.IsDBNull(1) ? 0 : r.GetInt32(1), r.IsDBNull(2) ? 0 : r.GetInt32(2)));
+        }
+        return list;
+    }
+
     // ─── 固定費 ────────────────────────────────────────────────
 
     public List<RecurringTransaction> GetRecurringTransactions()
