@@ -122,6 +122,13 @@ public partial class TransactionsViewModel : ObservableObject
     [RelayCommand]
     private void NextMonth() => SelectedMonth = SelectedMonth.AddMonths(1);
 
+    // 年単位の移動（月はそのまま、年だけ前後に動かす）
+    [RelayCommand]
+    private void PrevYear() => SelectedMonth = SelectedMonth.AddYears(-1);
+
+    [RelayCommand]
+    private void NextYear() => SelectedMonth = SelectedMonth.AddYears(1);
+
     [RelayCommand]
     private void SetFilterType(string type) => FilterType = type;
 
