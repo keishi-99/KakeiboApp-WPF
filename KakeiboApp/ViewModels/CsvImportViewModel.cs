@@ -4,6 +4,7 @@ using KakeiboApp.Models;
 using KakeiboApp.Services;
 using System.Collections.ObjectModel;
 using System.Globalization;
+using System.Text;
 
 namespace KakeiboApp.ViewModels;
 
@@ -44,6 +45,8 @@ public partial class CsvImportViewModel : ObservableObject
     [ObservableProperty] private List<PaymentMethod>                  _paymentMethods      = [];
     // Step1 で選択した支払い方法を全行に一括適用（任意、null = 未設定）
     [ObservableProperty] private PaymentMethod?                       _selectedPaymentMethod;
+    // 「Edyオートチャージ」の行をインポート対象から外す（Edy へのチャージは支出ではなく、Edy インポートと二重計上になるため）
+    [ObservableProperty] private bool                                 _excludeEdyAutoCharge = true;
 
     // Step1（列マッピング）: CSV行数、Step2（DataGrid）: 編集中の行数
     public int     RowCount    => ShowPreview ? EditableRows.Count : _rows.Count;
@@ -171,10 +174,17 @@ public partial class CsvImportViewModel : ObservableObject
             if (!TryParseAmount(row[amountIdx], out var amount)) continue;
             var memo = memoIdx >= 0 && memoIdx < row.Count ? row[memoIdx].Trim() : null;
             if (string.IsNullOrEmpty(memo)) memo = null;
+            if (ExcludeEdyAutoCharge && IsEdyAutoCharge(memo)) continue;
             result.Add((dateStr, amount, ImportType, memo));
         }
         return result;
     }
+
+    // メモが「Edyオートチャージ」か判定する
+    // （明細では「Ｅｄｙ」のように全角で出るため、全角英数を半角にそろえてから比較する）
+    private static bool IsEdyAutoCharge(string? memo)
+        => memo is not null
+           && memo.Normalize(NormalizationForm.FormKC).Contains("Edyオートチャージ", StringComparison.OrdinalIgnoreCase);
 
     // Step2 での編集結果を返す（TransactionsViewModel.ExecuteCsvImport() から呼ぶ）
     // 日付は ParseDate で自動正規化（"2026/02/28" 等も yyyy-MM-dd に統一）

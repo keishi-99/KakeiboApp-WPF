@@ -306,6 +306,12 @@
                                       Style="{StaticResource MaterialDesignOutlinedComboBox}"/>
                         </Grid>
 
+                        <!-- Edyオートチャージの除外（任意） -->
+                        <CheckBox Content="「Edyオートチャージ」の行を除外する"
+                                  IsChecked="{Binding CsvImport.ExcludeEdyAutoCharge}"
+                                  Foreground="{DynamicResource AppPrimaryFg}"
+                                  Margin="0,0,0,12"/>
+
                         <!-- 種別選択 -->
                         <Grid Margin="0,0,0,20">
                             <Grid.ColumnDefinitions>
