@@ -55,6 +55,14 @@
             </StackPanel>
         </materialDesign:Card>
 
+        <!-- 累計収支（1月からの収支の積み上げ） -->
+        <materialDesign:Card Margin="0,0,0,16" Padding="16">
+            <StackPanel>
+                <TextBlock Text="累計収支（年初からの積み上げ）" FontSize="13" Foreground="{DynamicResource AppSecondaryFg}" Margin="0,0,0,8" />
+                <lvc:CartesianChart Series="{Binding CumulativeSeries}" XAxes="{Binding CumulativeXAxes}" Height="200" />
+            </StackPanel>
+        </materialDesign:Card>
+
         <!-- 棒グラフ -->
         <materialDesign:Card Margin="0,0,0,16" Padding="16">
             <StackPanel>

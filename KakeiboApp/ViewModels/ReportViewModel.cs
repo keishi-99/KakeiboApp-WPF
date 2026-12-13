@@ -31,6 +31,8 @@ public partial class ReportViewModel : ObservableObject {
     [ObservableProperty] private Axis[] _lineXAxes = [];
     [ObservableProperty] private ISeries[] _barSeries = [];
     [ObservableProperty] private Axis[] _barXAxes = [];
+    [ObservableProperty] private ISeries[] _cumulativeSeries = [];
+    [ObservableProperty] private Axis[] _cumulativeXAxes = [];
 
     [ObservableProperty] private ObservableCollection<MonthlyRow> _monthlyRows = [];
 
@@ -87,6 +89,28 @@ public partial class ReportViewModel : ObservableObject {
 
         LineXAxes = [new Axis { Labels = MonthLabels, TextSize = 11, LabelsPaint = axisPaint }];
         BarXAxes = [new Axis { Labels = MonthLabels, TextSize = 11, LabelsPaint = axisPaint }];
+
+        // 累計収支（1月からの収支の積み上げ）。データのある最後の月より後は null にして、線を途中で止める
+        // （当年の未来の月まで、同じ値の水平線が伸びるのを防ぐため）
+        var lastDataIndex = Array.FindLastIndex(rows, r => r.HasData);
+        var cumulative = new double?[12];
+        double running = 0;
+        for (var i = 0; i <= lastDataIndex; i++) {
+            running += balances[i];
+            cumulative[i] = running;
+        }
+
+        // 折れ線が面として塗られる不具合を避けるため、色の描画設定は系列ごとに新しく作る
+        var cumulativePaint = new SolidColorPaint(SKColor.Parse("#3B82F6"));
+        var cumulativeGeometryPaint = new SolidColorPaint(SKColor.Parse("#3B82F6"));
+        CumulativeSeries = [
+            new LineSeries<double?> { Name = "累計収支", Values = cumulative, Stroke = cumulativePaint, GeometryStroke = cumulativeGeometryPaint, Fill = null, LineSmoothness = 0 },
+        ];
+        CumulativeXAxes = [new Axis {
+            Labels = MonthLabels,
+            TextSize = 11,
+            LabelsPaint = new SolidColorPaint(SKColor.Parse(ThemeService.IsDarkMode ? "#94A3B8" : "#334155")),
+        }];
     }
 
     partial void OnYearChanged(int value) => Load();
