@@ -21,6 +21,13 @@ public class CategoryBreakdownItem
     public string RatioLabel => $"{Ratio:0.#}%";
 }
 
+// カテゴリ比較のコンボボックス用。支出と収入に同名のカテゴリがあっても区別できるよう、種別を付けて表示する
+public class CategoryOption
+{
+    public Category Category { get; set; } = new();
+    public string   Label    => $"{Category.Name}（{(Category.Type == "income" ? "収入" : "支出")}）";
+}
+
 public partial class CategoryAnalysisViewModel : ObservableObject
 {
     private readonly DatabaseService _db;
@@ -55,6 +62,18 @@ public partial class CategoryAnalysisViewModel : ObservableObject
         }
     ];
 
+    // ===== カテゴリ別比較（選んだカテゴリを月単位・年単位で比べる） =====
+    [ObservableProperty] private List<CategoryOption>  _categoryOptions       = [];
+    [ObservableProperty] private CategoryOption?       _selectedCategoryOption;
+    [ObservableProperty] private string                _monthlyComparisonTitle  = "";
+    [ObservableProperty] private string                _yearlyComparisonTitle   = "";
+    [ObservableProperty] private ISeries[]             _categoryMonthlySeries   = [];
+    [ObservableProperty] private ICartesianAxis[]      _categoryMonthlyXAxes    = CreateMonthAxis();
+    [ObservableProperty] private ISeries[]             _categoryYearlySeries    = [];
+    [ObservableProperty] private ICartesianAxis[]      _categoryYearlyXAxes     = [];
+    // コンボボックスの選択肢を入れ替える間は、選択変更による再計算を止める
+    private bool _isLoadingCategoryOptions;
+
     public int Year  => CurrentDate.Year;
     public int Month => CurrentDate.Month;
 
@@ -64,6 +83,94 @@ public partial class CategoryAnalysisViewModel : ObservableObject
     {
         LoadMonthly();
         LoadAnnual();
+        LoadCategoryOptions();
+        LoadCategoryComparison();
+    }
+
+    // カテゴリ一覧を読み直す（前回の選択は、同じカテゴリがあれば引き継ぐ。なければ先頭を選ぶ）
+    private void LoadCategoryOptions()
+    {
+        var previousId = SelectedCategoryOption?.Category.Id;
+        var options = _db.GetCategories()
+            .OrderBy(c => c.Type == "income" ? 1 : 0)
+            .ThenBy(c => c.SortOrder)
+            .Select(c => new CategoryOption { Category = c })
+            .ToList();
+
+        _isLoadingCategoryOptions = true;
+        CategoryOptions = options;
+        SelectedCategoryOption = options.FirstOrDefault(o => o.Category.Id == previousId) ?? options.FirstOrDefault();
+        _isLoadingCategoryOptions = false;
+    }
+
+    // 選んだカテゴリについて、月別（前年との比較）と年別のグラフを作る
+    private void LoadCategoryComparison()
+    {
+        if (SelectedCategoryOption is null)
+        {
+            CategoryMonthlySeries = [];
+            CategoryYearlySeries  = [];
+            MonthlyComparisonTitle = "";
+            YearlyComparisonTitle  = "";
+            return;
+        }
+
+        var category = SelectedCategoryOption.Category;
+        SKColor.TryParse(category.Color, out var parsed);
+        var categoryColor = parsed != default ? parsed : SKColors.Gray;
+
+        // 月単位: 選択中の年と前年を、月ごとに並べる（取引のない月は 0）
+        var thisYear = ToMonthlyArray(_db.GetCategoryMonthlyTotals(Year, category.Id));
+        var lastYear = ToMonthlyArray(_db.GetCategoryMonthlyTotals(Year - 1, category.Id));
+        MonthlyComparisonTitle = $"{category.Name} 月別比較（{Year - 1}年と{Year}年）";
+        CategoryMonthlySeries =
+        [
+            new ColumnSeries<double> { Name = $"{Year - 1}年", Values = lastYear, Fill = new SolidColorPaint(SKColor.Parse("#94A3B8")) },
+            new ColumnSeries<double> { Name = $"{Year}年",     Values = thisYear, Fill = new SolidColorPaint(categoryColor) },
+        ];
+        CategoryMonthlyXAxes = CreateMonthAxis();
+
+        // 年単位: データのある最初の年から最後の年まで、年ごとの合計を並べる（間の年は 0）
+        var yearly = _db.GetCategoryYearlyTotals(category.Id);
+        YearlyComparisonTitle = $"{category.Name} 年別比較";
+        if (yearly.Count == 0)
+        {
+            CategoryYearlySeries = [];
+            CategoryYearlyXAxes  = [];
+            return;
+        }
+        var firstYear = yearly.Keys.Min();
+        var lastYearWithData = yearly.Keys.Max();
+        var years = Enumerable.Range(firstYear, lastYearWithData - firstYear + 1).ToArray();
+        CategoryYearlySeries =
+        [
+            new ColumnSeries<double>
+            {
+                Name        = category.Name,
+                Values      = years.Select(y => yearly.TryGetValue(y, out var total) ? (double)total : 0).ToArray(),
+                Fill        = new SolidColorPaint(categoryColor),
+                MaxBarWidth = 60,
+            },
+        ];
+        CategoryYearlyXAxes = [new Axis { Labels = years.Select(y => $"{y}年").ToArray(), TextSize = 11 }];
+    }
+
+    // 月ごとの合計（キー: 1〜12）を、1〜12月の配列にする（取引のない月は 0）
+    private static double[] ToMonthlyArray(Dictionary<int, int> totals)
+    {
+        var values = new double[12];
+        foreach (var (month, total) in totals)
+        {
+            if (month >= 1 && month <= 12)
+                values[month - 1] = total;
+        }
+        return values;
+    }
+
+    partial void OnSelectedCategoryOptionChanged(CategoryOption? value)
+    {
+        if (_isLoadingCategoryOptions) return;
+        LoadCategoryComparison();
     }
 
     private void LoadMonthly()
