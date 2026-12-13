@@ -12,8 +12,11 @@
         <conv:BoolToVisibilityConverter       x:Key="BoolToVis" />
     </UserControl.Resources>
 
-    <Grid>
+    <!-- 高さを外側の ScrollViewer の表示領域に合わせる
+         （ダイアログのオーバーレイをウィンドウの中央に出すため。一覧は下の ScrollViewer でスクロールする） -->
+    <Grid Height="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType=ScrollViewer}}">
         <!-- メインコンテンツ -->
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="24" MaxWidth="900">
             <!-- ヘッダー -->
             <Grid Margin="0,0,0,16">
@@ -203,6 +206,7 @@
                 </DataGrid>
             </materialDesign:Card>
         </StackPanel>
+        </ScrollViewer>
 
         <!-- CSVインポートダイアログオーバーレイ -->
         <Grid Visibility="{Binding ShowCsvDialog, Converter={StaticResource BoolToVis}}"
