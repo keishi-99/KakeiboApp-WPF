@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Threading;
 
 namespace KakeiboApp.Views;
 
@@ -34,5 +35,21 @@ public partial class TransactionsView : UserControl
             RoutedEvent = UIElement.MouseWheelEvent,
             Source      = grid,
         });
+    }
+
+    // Edy インポートダイアログを開いたとき、ダイアログが見える位置までスクロールする
+    // （オーバーレイは一覧全体の高さに広がり、中央配置のダイアログが収支の多い月だと画面の下に出てしまうため）
+    private void EdyDialogOverlay_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (sender is not Grid overlay || e.NewValue is not true) return;
+
+        // レイアウト確定後に実行する（表示直後は位置が未確定でスクロール量がずれるため）
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (overlay.Children.Count > 0 && overlay.Children[0] is FrameworkElement dialog)
+            {
+                dialog.BringIntoView();
+            }
+        }, DispatcherPriority.Loaded);
     }
 }

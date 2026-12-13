@@ -455,6 +455,7 @@
 
         <!-- EDYインポートダイアログオーバーレイ -->
         <Grid Visibility="{Binding ShowEdyDialog, Converter={StaticResource BoolToVis}}"
+              IsVisibleChanged="EdyDialogOverlay_IsVisibleChanged"
               Background="#80000000">
             <materialDesign:Card Width="780" Padding="24" VerticalAlignment="Center" HorizontalAlignment="Center">
                 <StackPanel>
