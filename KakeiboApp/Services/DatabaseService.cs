@@ -563,6 +563,72 @@ public class DatabaseService
         return list;
     }
 
+    // 指定カテゴリの月ごとの合計を返す（キー: 月 1〜12。取引のない月は含まれない）
+    public Dictionary<int, int> GetCategoryMonthlyTotals(int year, int categoryId)
+    {
+        var result = new Dictionary<int, int>();
+        using var conn = CreateConnection();
+        conn.Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = @"
+            SELECT CAST(strftime('%m', date) AS INTEGER) as month, SUM(amount) as total
+            FROM transactions
+            WHERE category_id = @c AND date IS NOT NULL AND strftime('%Y', date) = @y
+            GROUP BY month";
+        cmd.Parameters.AddWithValue("@c", categoryId);
+        cmd.Parameters.AddWithValue("@y", year.ToString());
+        using var r = cmd.ExecuteReader();
+        while (r.Read())
+        {
+            if (r.IsDBNull(0) || r.IsDBNull(1)) continue;
+            result[r.GetInt32(0)] = r.GetInt32(1);
+        }
+        return result;
+    }
+
+    // 指定カテゴリの年ごとの合計を返す（キー: 西暦年。取引のない年は含まれない）
+    public Dictionary<int, int> GetCategoryYearlyTotals(int categoryId)
+    {
+        var result = new Dictionary<int, int>();
+        using var conn = CreateConnection();
+        conn.Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = @"
+            SELECT CAST(strftime('%Y', date) AS INTEGER) as year, SUM(amount) as total
+            FROM transactions
+            WHERE category_id = @c AND date IS NOT NULL
+            GROUP BY year";
+        cmd.Parameters.AddWithValue("@c", categoryId);
+        using var r = cmd.ExecuteReader();
+        while (r.Read())
+        {
+            if (r.IsDBNull(0) || r.IsDBNull(1)) continue;
+            result[r.GetInt32(0)] = r.GetInt32(1);
+        }
+        return result;
+    }
+
+    // 取引のある年を古い順に返す（カテゴリ比較で、比べる年を選ぶ一覧に使う）
+    public List<int> GetTransactionYears()
+    {
+        var list = new List<int>();
+        using var conn = CreateConnection();
+        conn.Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = @"
+            SELECT DISTINCT CAST(strftime('%Y', date) AS INTEGER) as year
+            FROM transactions
+            WHERE date IS NOT NULL
+            ORDER BY year";
+        using var r = cmd.ExecuteReader();
+        while (r.Read())
+        {
+            if (r.IsDBNull(0)) continue;
+            list.Add(r.GetInt32(0));
+        }
+        return list;
+    }
+
     public List<MonthlySummary> GetAnnualSummary(int year)
     {
         var list = new List<MonthlySummary>();

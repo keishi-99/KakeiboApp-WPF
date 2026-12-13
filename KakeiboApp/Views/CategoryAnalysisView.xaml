@@ -285,5 +285,58 @@
             </StackPanel>
         </materialDesign:Card>
 
+        <!-- カテゴリ別比較（選んだカテゴリを月単位・年単位で比べる） -->
+        <materialDesign:Card Margin="0,16,0,0" Padding="0">
+            <StackPanel>
+                <Border Padding="16,12" BorderBrush="{DynamicResource AppDivider}" BorderThickness="0,0,0,1">
+                    <Grid>
+                        <TextBlock Text="カテゴリ別比較" FontSize="16" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource AppPrimaryFg}" VerticalAlignment="Center" />
+                        <ComboBox HorizontalAlignment="Right" Width="220"
+                                  ItemsSource="{Binding CategoryOptions}"
+                                  SelectedItem="{Binding SelectedCategoryOption}"
+                                  DisplayMemberPath="Label"
+                                  Style="{StaticResource MaterialDesignOutlinedComboBox}" />
+                    </Grid>
+                </Border>
+
+                <!-- 月単位（チェックした年を重ねて比較） -->
+                <StackPanel Margin="16,12,16,0">
+                    <TextBlock Text="比べる年" FontSize="12"
+                               Foreground="{DynamicResource AppSecondaryFg}" Margin="0,0,0,4" />
+                    <ItemsControl ItemsSource="{Binding YearOptions}" Margin="0,0,0,8">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <CheckBox Content="{Binding Year, StringFormat={}{0}年}"
+                                          IsChecked="{Binding IsSelected}"
+                                          Foreground="{DynamicResource AppPrimaryFg}"
+                                          Margin="0,0,16,0" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="{Binding MonthlyComparisonTitle}" FontSize="12"
+                               Foreground="{DynamicResource AppSecondaryFg}" Margin="0,0,0,4" />
+                    <lvc:CartesianChart Series="{Binding CategoryMonthlySeries}"
+                                        XAxes="{Binding CategoryMonthlyXAxes}"
+                                        LegendPosition="Bottom"
+                                        Height="220" />
+                </StackPanel>
+
+                <!-- 年単位（データのある全期間） -->
+                <StackPanel Margin="16,12,16,16">
+                    <TextBlock Text="{Binding YearlyComparisonTitle}" FontSize="12"
+                               Foreground="{DynamicResource AppSecondaryFg}" Margin="0,0,0,4" />
+                    <lvc:CartesianChart Series="{Binding CategoryYearlySeries}"
+                                        XAxes="{Binding CategoryYearlyXAxes}"
+                                        Height="200" />
+                </StackPanel>
+            </StackPanel>
+        </materialDesign:Card>
+
     </StackPanel>
 </UserControl>
