@@ -18,6 +18,12 @@ public class MonthlyRow {
     public bool HasData => Income > 0 || Expense > 0;
 }
 
+// 年比較で「比べる年」を選ぶチェックボックス用
+public partial class ComparisonYearOption : ObservableObject {
+    public int Year { get; init; }
+    [ObservableProperty] private bool _isSelected;
+}
+
 public partial class ReportViewModel : ObservableObject {
     private readonly DatabaseService _db;
 
@@ -39,6 +45,21 @@ public partial class ReportViewModel : ObservableObject {
     private static readonly string[] MonthLabels =
         ["1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"];
 
+    // ===== 比較グラフ（年比較・予算と実績・固定費と変動費） =====
+    // 支出の年比較で比べる年（チェックボックスで複数選べる）
+    [ObservableProperty] private List<ComparisonYearOption> _comparisonYearOptions = [];
+    // 選んだ年を覚えておき、年の一覧を読み直しても、選択を引き継ぐ
+    private readonly HashSet<int> _selectedComparisonYears = [];
+    private bool _isComparisonYearSelectionInitialized;
+    // 年比較の系列の色（古い年から順に使う。最新の年だけ赤にする）
+    private static readonly string[] ComparisonYearColors = ["#94A3B8", "#60A5FA", "#34D399", "#FBBF24", "#F472B6", "#A78BFA"];
+    [ObservableProperty] private ISeries[] _comparisonSeries = [];
+    [ObservableProperty] private Axis[] _comparisonXAxes = [];
+    [ObservableProperty] private ISeries[] _budgetSeries = [];
+    [ObservableProperty] private Axis[] _budgetXAxes = [];
+    [ObservableProperty] private ISeries[] _fixedVariableSeries = [];
+    [ObservableProperty] private Axis[] _fixedVariableXAxes = [];
+
     public ReportViewModel(DatabaseService db) => _db = db;
 
     public void Load() {
@@ -47,6 +68,8 @@ public partial class ReportViewModel : ObservableObject {
         TotalIncome = summary.Sum(s => s.Income);
         TotalExpense = summary.Sum(s => s.Expense);
         TotalBalance = TotalIncome - TotalExpense;
+
+        LoadComparisonCharts(summary);
 
         var incomes = new double[12];
         var expenses = new double[12];
@@ -115,6 +138,106 @@ public partial class ReportViewModel : ObservableObject {
             LabelsPaint = new SolidColorPaint(SKColor.Parse(ThemeService.IsDarkMode ? "#94A3B8" : "#334155")),
         }];
     }
+
+    // 年比較・予算と実績・固定費と変動費の3つのグラフを作る
+    private void LoadComparisonCharts(List<MonthlySummary> summary) {
+        var expenses = ToMonthlyValues(summary, s => s.Expense);
+
+        // 支出の年比較（チェックした年を重ねて表示）
+        LoadComparisonYearOptions();
+        LoadExpenseYearComparison();
+
+        // 予算と実績（月間合計予算が未設定の月は null にして、棒を出さない）
+        var budgets = _db.GetAnnualOverallBudgets(Year);
+        var budgetValues = new double?[12];
+        for (var i = 0; i < 12; i++) {
+            budgetValues[i] = budgets.TryGetValue(i + 1, out var amount) && amount > 0 ? amount : null;
+        }
+        BudgetSeries = [
+            new ColumnSeries<double?> { Name = "予算", Values = budgetValues, Fill = CreatePaint("#3B82F6") },
+            new ColumnSeries<double>  { Name = "実績", Values = expenses,     Fill = CreatePaint("#EF4444") },
+        ];
+        BudgetXAxes = CreateMonthAxes();
+
+        // 固定費と変動費（固定費から自動登録された取引を固定費、それ以外を変動費として積み上げる）
+        var fixedCosts = new double[12];
+        var variableCosts = new double[12];
+        foreach (var (month, fixedCost, variableCost) in _db.GetAnnualFixedVariable(Year)) {
+            if (month is < 1 or > 12) continue;
+            fixedCosts[month - 1] = fixedCost;
+            variableCosts[month - 1] = variableCost;
+        }
+        FixedVariableSeries = [
+            new StackedColumnSeries<double> { Name = "固定費", Values = fixedCosts,    Fill = CreatePaint("#8B5CF6") },
+            new StackedColumnSeries<double> { Name = "変動費", Values = variableCosts, Fill = CreatePaint("#F59E0B") },
+        ];
+        FixedVariableXAxes = CreateMonthAxes();
+    }
+
+    // 比べる年の一覧を読み直す（初回は、選んでいる年とその前年を選んでおく）
+    private void LoadComparisonYearOptions() {
+        if (!_isComparisonYearSelectionInitialized) {
+            _selectedComparisonYears.Add(Year);
+            _selectedComparisonYears.Add(Year - 1);
+            _isComparisonYearSelectionInitialized = true;
+        }
+
+        var options = _db.GetExpenseYears()
+            .Select(y => new ComparisonYearOption { Year = y, IsSelected = _selectedComparisonYears.Contains(y) })
+            .ToList();
+        // IsSelected を設定した後に購読するので、一覧の作成中は、変更通知で再計算されない
+        foreach (var option in options) {
+            option.PropertyChanged += OnComparisonYearOptionChanged;
+        }
+        ComparisonYearOptions = options;
+    }
+
+    // チェックボックスが切り替わったら、選択を覚えて、年比較のグラフだけ作り直す
+    private void OnComparisonYearOptionChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e) {
+        if (e.PropertyName != nameof(ComparisonYearOption.IsSelected) || sender is not ComparisonYearOption option) return;
+        if (option.IsSelected) {
+            _selectedComparisonYears.Add(option.Year);
+        } else {
+            _selectedComparisonYears.Remove(option.Year);
+        }
+        LoadExpenseYearComparison();
+    }
+
+    // チェックした年の支出を、月ごとに並べた棒グラフを作る（データのない月は 0）
+    private void LoadExpenseYearComparison() {
+        var years = ComparisonYearOptions.Where(o => o.IsSelected).Select(o => o.Year).OrderBy(y => y).ToList();
+        ComparisonSeries = years.Select((year, index) => {
+            // 最新の年は赤、それ以前の年は色の一覧から順に使う
+            var color = index == years.Count - 1 ? "#EF4444" : ComparisonYearColors[index % ComparisonYearColors.Length];
+            return (ISeries)new ColumnSeries<double> {
+                Name = $"{year}年",
+                Values = ToMonthlyValues(_db.GetAnnualSummary(year), s => s.Expense),
+                Fill = CreatePaint(color),
+            };
+        }).ToArray();
+        ComparisonXAxes = CreateMonthAxes();
+    }
+
+    // 月次サマリーを 1〜12月の配列にする（データのない月は 0）
+    private static double[] ToMonthlyValues(List<MonthlySummary> list, Func<MonthlySummary, int> pick) {
+        var values = new double[12];
+        foreach (var s in list) {
+            if (s.YearMonth.Length >= 7 && int.TryParse(s.YearMonth.AsSpan(5, 2), out var month) && month is >= 1 and <= 12) {
+                values[month - 1] = pick(s);
+            }
+        }
+        return values;
+    }
+
+    // 同じ SolidColorPaint を複数の系列や軸で共有すると、描画が崩れることがあるため、使うたびに新しく作る
+    private static SolidColorPaint CreatePaint(string hex) => new(SKColor.Parse(hex));
+
+    // 横軸（1〜12月）。ラベルの色はテーマ（ダーク/ライト）に合わせる
+    private static Axis[] CreateMonthAxes() => [new Axis {
+        Labels = MonthLabels,
+        TextSize = 11,
+        LabelsPaint = CreatePaint(ThemeService.IsDarkMode ? "#94A3B8" : "#334155"),
+    }];
 
     partial void OnYearChanged(int value) => Load();
 

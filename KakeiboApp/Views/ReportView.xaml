@@ -71,6 +71,45 @@
             </StackPanel>
         </materialDesign:Card>
 
+        <!-- 支出の年比較（チェックした年を重ねて比較） -->
+        <materialDesign:Card Margin="0,0,0,16" Padding="16">
+            <StackPanel>
+                <TextBlock Text="支出の年比較（比べる年を選択）" FontSize="13" Foreground="{DynamicResource AppSecondaryFg}" Margin="0,0,0,8" />
+                <ItemsControl ItemsSource="{Binding ComparisonYearOptions}" Margin="0,0,0,8">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <CheckBox Content="{Binding Year, StringFormat={}{0}年}"
+                                      IsChecked="{Binding IsSelected}"
+                                      Foreground="{DynamicResource AppPrimaryFg}"
+                                      Margin="0,0,16,0" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <lvc:CartesianChart Series="{Binding ComparisonSeries}" XAxes="{Binding ComparisonXAxes}" LegendPosition="Bottom" Height="220" />
+            </StackPanel>
+        </materialDesign:Card>
+
+        <!-- 予算と実績（月間合計予算と支出） -->
+        <materialDesign:Card Margin="0,0,0,16" Padding="16">
+            <StackPanel>
+                <TextBlock Text="予算と実績（月間合計予算と支出）" FontSize="13" Foreground="{DynamicResource AppSecondaryFg}" Margin="0,0,0,8" />
+                <lvc:CartesianChart Series="{Binding BudgetSeries}" XAxes="{Binding BudgetXAxes}" Height="200" />
+            </StackPanel>
+        </materialDesign:Card>
+
+        <!-- 固定費と変動費 -->
+        <materialDesign:Card Margin="0,0,0,16" Padding="16">
+            <StackPanel>
+                <TextBlock Text="固定費と変動費（支出の内訳）" FontSize="13" Foreground="{DynamicResource AppSecondaryFg}" Margin="0,0,0,8" />
+                <lvc:CartesianChart Series="{Binding FixedVariableSeries}" XAxes="{Binding FixedVariableXAxes}" Height="200" />
+            </StackPanel>
+        </materialDesign:Card>
+
         <!-- 月次内訳テーブル -->
         <materialDesign:Card Margin="0,0,0,16" Padding="0">
             <StackPanel>
