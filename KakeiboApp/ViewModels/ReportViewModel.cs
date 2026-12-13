@@ -18,6 +18,12 @@ public class MonthlyRow {
     public bool HasData => Income > 0 || Expense > 0;
 }
 
+// 年比較で「比べる年」を選ぶチェックボックス用
+public partial class ComparisonYearOption : ObservableObject {
+    public int Year { get; init; }
+    [ObservableProperty] private bool _isSelected;
+}
+
 public partial class ReportViewModel : ObservableObject {
     private readonly DatabaseService _db;
 
@@ -37,7 +43,14 @@ public partial class ReportViewModel : ObservableObject {
     private static readonly string[] MonthLabels =
         ["1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"];
 
-    // ===== 比較グラフ（前年比・予算と実績・固定費と変動費） =====
+    // ===== 比較グラフ（年比較・予算と実績・固定費と変動費） =====
+    // 支出の年比較で比べる年（チェックボックスで複数選べる）
+    [ObservableProperty] private List<ComparisonYearOption> _comparisonYearOptions = [];
+    // 選んだ年を覚えておき、年の一覧を読み直しても、選択を引き継ぐ
+    private readonly HashSet<int> _selectedComparisonYears = [];
+    private bool _isComparisonYearSelectionInitialized;
+    // 年比較の系列の色（古い年から順に使う。最新の年だけ赤にする）
+    private static readonly string[] ComparisonYearColors = ["#94A3B8", "#60A5FA", "#34D399", "#FBBF24", "#F472B6", "#A78BFA"];
     [ObservableProperty] private ISeries[] _comparisonSeries = [];
     [ObservableProperty] private Axis[] _comparisonXAxes = [];
     [ObservableProperty] private ISeries[] _budgetSeries = [];
@@ -99,17 +112,13 @@ public partial class ReportViewModel : ObservableObject {
         BarXAxes = [new Axis { Labels = MonthLabels, TextSize = 11, LabelsPaint = axisPaint }];
     }
 
-    // 前年比・予算と実績・固定費と変動費の3つのグラフを作る
+    // 年比較・予算と実績・固定費と変動費の3つのグラフを作る
     private void LoadComparisonCharts(List<MonthlySummary> summary) {
         var expenses = ToMonthlyValues(summary, s => s.Expense);
 
-        // 支出の前年比較（前年にデータがない月は 0）
-        var lastYearExpenses = ToMonthlyValues(_db.GetAnnualSummary(Year - 1), s => s.Expense);
-        ComparisonSeries = [
-            new ColumnSeries<double> { Name = $"{Year - 1}年", Values = lastYearExpenses, Fill = CreatePaint("#94A3B8") },
-            new ColumnSeries<double> { Name = $"{Year}年",     Values = expenses,         Fill = CreatePaint("#EF4444") },
-        ];
-        ComparisonXAxes = CreateMonthAxes();
+        // 支出の年比較（チェックした年を重ねて表示）
+        LoadComparisonYearOptions();
+        LoadExpenseYearComparison();
 
         // 予算と実績（月間合計予算が未設定の月は null にして、棒を出さない）
         var budgets = _db.GetAnnualOverallBudgets(Year);
@@ -136,6 +145,50 @@ public partial class ReportViewModel : ObservableObject {
             new StackedColumnSeries<double> { Name = "変動費", Values = variableCosts, Fill = CreatePaint("#F59E0B") },
         ];
         FixedVariableXAxes = CreateMonthAxes();
+    }
+
+    // 比べる年の一覧を読み直す（初回は、選んでいる年とその前年を選んでおく）
+    private void LoadComparisonYearOptions() {
+        if (!_isComparisonYearSelectionInitialized) {
+            _selectedComparisonYears.Add(Year);
+            _selectedComparisonYears.Add(Year - 1);
+            _isComparisonYearSelectionInitialized = true;
+        }
+
+        var options = _db.GetExpenseYears()
+            .Select(y => new ComparisonYearOption { Year = y, IsSelected = _selectedComparisonYears.Contains(y) })
+            .ToList();
+        // IsSelected を設定した後に購読するので、一覧の作成中は、変更通知で再計算されない
+        foreach (var option in options) {
+            option.PropertyChanged += OnComparisonYearOptionChanged;
+        }
+        ComparisonYearOptions = options;
+    }
+
+    // チェックボックスが切り替わったら、選択を覚えて、年比較のグラフだけ作り直す
+    private void OnComparisonYearOptionChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e) {
+        if (e.PropertyName != nameof(ComparisonYearOption.IsSelected) || sender is not ComparisonYearOption option) return;
+        if (option.IsSelected) {
+            _selectedComparisonYears.Add(option.Year);
+        } else {
+            _selectedComparisonYears.Remove(option.Year);
+        }
+        LoadExpenseYearComparison();
+    }
+
+    // チェックした年の支出を、月ごとに並べた棒グラフを作る（データのない月は 0）
+    private void LoadExpenseYearComparison() {
+        var years = ComparisonYearOptions.Where(o => o.IsSelected).Select(o => o.Year).OrderBy(y => y).ToList();
+        ComparisonSeries = years.Select((year, index) => {
+            // 最新の年は赤、それ以前の年は色の一覧から順に使う
+            var color = index == years.Count - 1 ? "#EF4444" : ComparisonYearColors[index % ComparisonYearColors.Length];
+            return (ISeries)new ColumnSeries<double> {
+                Name = $"{year}年",
+                Values = ToMonthlyValues(_db.GetAnnualSummary(year), s => s.Expense),
+                Fill = CreatePaint(color),
+            };
+        }).ToArray();
+        ComparisonXAxes = CreateMonthAxes();
     }
 
     // 月次サマリーを 1〜12月の配列にする（データのない月は 0）

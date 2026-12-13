@@ -63,11 +63,26 @@
             </StackPanel>
         </materialDesign:Card>
 
-        <!-- 支出の前年比較 -->
+        <!-- 支出の年比較（チェックした年を重ねて比較） -->
         <materialDesign:Card Margin="0,0,0,16" Padding="16">
             <StackPanel>
-                <TextBlock Text="支出の前年比較" FontSize="13" Foreground="{DynamicResource AppSecondaryFg}" Margin="0,0,0,8" />
-                <lvc:CartesianChart Series="{Binding ComparisonSeries}" XAxes="{Binding ComparisonXAxes}" Height="200" />
+                <TextBlock Text="支出の年比較（比べる年を選択）" FontSize="13" Foreground="{DynamicResource AppSecondaryFg}" Margin="0,0,0,8" />
+                <ItemsControl ItemsSource="{Binding ComparisonYearOptions}" Margin="0,0,0,8">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <CheckBox Content="{Binding Year, StringFormat={}{0}年}"
+                                      IsChecked="{Binding IsSelected}"
+                                      Foreground="{DynamicResource AppPrimaryFg}"
+                                      Margin="0,0,16,0" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <lvc:CartesianChart Series="{Binding ComparisonSeries}" XAxes="{Binding ComparisonXAxes}" LegendPosition="Bottom" Height="220" />
             </StackPanel>
         </materialDesign:Card>
 

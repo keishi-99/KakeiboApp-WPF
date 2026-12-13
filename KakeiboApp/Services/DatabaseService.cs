@@ -594,6 +594,27 @@ public class DatabaseService
         return list;
     }
 
+    // 支出のある年を古い順に返す（レポートの年比較で、比べる年を選ぶ一覧に使う）
+    public List<int> GetExpenseYears()
+    {
+        var list = new List<int>();
+        using var conn = CreateConnection();
+        conn.Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = @"
+            SELECT DISTINCT CAST(strftime('%Y', date) AS INTEGER) as year
+            FROM transactions
+            WHERE type = 'expense' AND date IS NOT NULL
+            ORDER BY year";
+        using var r = cmd.ExecuteReader();
+        while (r.Read())
+        {
+            if (r.IsDBNull(0)) continue;
+            list.Add(r.GetInt32(0));
+        }
+        return list;
+    }
+
     // 指定年の「月間合計予算」（カテゴリ未指定の予算）を月ごとに返す（キー: 月 1〜12）
     public Dictionary<int, int> GetAnnualOverallBudgets(int year)
     {
